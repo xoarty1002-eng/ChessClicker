@@ -1415,7 +1415,9 @@ namespace ChessClicker
                 }
             }
 
-            return trackedSquares.SetEquals(observedSquares);
+            return BoardPositionReconstructor.AreOccupancySquaresClose(
+                trackedSquares, observedSquares,
+                maximumSquareDifferences: 2);
         }
 
         private bool HasUniqueMoveSupportedByObservedOccupancy(

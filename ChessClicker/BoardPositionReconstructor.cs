@@ -5,6 +5,22 @@ namespace ChessClicker
 {
     public static class BoardPositionReconstructor
     {
+        public static bool AreOccupancySquaresClose(
+            IReadOnlySet<string> expected,
+            IReadOnlySet<string> observed,
+            int maximumSquareDifferences)
+        {
+            ArgumentNullException.ThrowIfNull(expected);
+            ArgumentNullException.ThrowIfNull(observed);
+            if (maximumSquareDifferences < 0)
+                throw new ArgumentOutOfRangeException(nameof(maximumSquareDifferences));
+
+            int differences =
+                expected.Count(square => !observed.Contains(square)) +
+                observed.Count(square => !expected.Contains(square));
+            return differences <= maximumSquareDifferences;
+        }
+
         public static bool TryCorrectStandardStartingTurn(string fen, out string correctedFen)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(fen);

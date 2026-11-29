@@ -55,6 +55,27 @@ public sealed class BoardPositionReconstructorTests
                 startingPosition, observed, maximumSquareDifferences: 2));
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void LimitsTrackedPositionAmbiguity(int extraDifferences, bool expected)
+    {
+        HashSet<string> tracked = ["a1", "b1", "c1"];
+        HashSet<string> observed = new(tracked, StringComparer.Ordinal);
+        if (extraDifferences > 0)
+            observed.Remove("a1");
+        if (extraDifferences > 1)
+            observed.Remove("b1");
+        if (extraDifferences > 2)
+            observed.Add("h8");
+
+        Assert.Equal(expected,
+            BoardPositionReconstructor.AreOccupancySquaresClose(
+                tracked, observed, maximumSquareDifferences: 2));
+    }
+
     [Fact]
     public void ReconstructsOneMoveForBlackWhenBlackIsToMove()
     {
