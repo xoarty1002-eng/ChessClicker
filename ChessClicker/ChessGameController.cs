@@ -713,7 +713,7 @@ namespace ChessClicker
             if (!BoardImageStillMatchesTrackedPosition(baseline, isWhiteView))
             {
                 string? recoveredMove = ApplyDetectedMove(
-                    string.Empty, baseline, isWhiteView, out bool recoveredTurnMismatch);
+                    string.Empty, baseline, isWhiteView, out _);
                 _scanner.ResetStateTracking(baseline);
                 if (recoveredMove == null)
                 {
@@ -724,12 +724,9 @@ namespace ChessClicker
                 }
 
                 NotifyBoardChanged();
-                StatusChanged?.Invoke(string.Equals(
-                    recoveredMove, move, StringComparison.OrdinalIgnoreCase)
+                StatusChanged?.Invoke(string.Equals(recoveredMove, move, StringComparison.OrdinalIgnoreCase)
                     ? $"[Move confirmed] The board already shows {recoveredMove}; no additional clicks were sent."
-                    : recoveredTurnMismatch
-                        ? $"[Move recovered] Detected {recoveredMove} before sending {move}; the tracked position was synchronized."
-                        : $"[Move recovered] Detected {recoveredMove} before sending {move}; the tracked position was synchronized.");
+                    : $"[Move recovered] Detected {recoveredMove} before sending {move}; the tracked position was synchronized.");
                 if (StopIfGameOver())
                     return;
                 if (continueGame && _automationActive && ShouldEngineMove(isWhiteView))
