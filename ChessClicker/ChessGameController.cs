@@ -1231,6 +1231,9 @@ namespace ChessClicker
                     _board, observedOccupiedSquares);
                 move ??= BoardMoveDetector.FindUniqueObservedMoveSupportedByOccupiedEndpoints(
                     moveCandidates, _board, observedOccupiedSquares);
+                move ??= BoardMoveDetector.FindUniqueObservedMoveWithinSquareTolerance(
+                    moveCandidates, _board, observedOccupiedSquares,
+                    maximumSquareDifferences: 4);
                 if (move == null)
                     continue;
 
@@ -1282,6 +1285,9 @@ namespace ChessClicker
                 moves, _board, observedOccupiedSquares);
             move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingPosition(
                 _board, observedOccupiedSquares);
+            move ??= BoardMoveDetector.FindUniqueObservedMoveWithinSquareTolerance(
+                moves, _board, observedOccupiedSquares,
+                maximumSquareDifferences: 4);
             move ??= BoardMoveDetector.FindUniqueObservedMoveSupportedByOccupiedEndpoints(
                 moves, _board, observedOccupiedSquares);
             if (move == null)

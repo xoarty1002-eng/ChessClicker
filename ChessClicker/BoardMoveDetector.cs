@@ -189,6 +189,51 @@ namespace ChessClicker
                 requireExactPosition: true);
         }
 
+        public static string? FindUniqueObservedMoveWithinSquareTolerance(
+            IEnumerable<string> candidates,
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares,
+            int maximumSquareDifferences)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+            if (maximumSquareDifferences < 0)
+                throw new ArgumentOutOfRangeException(nameof(maximumSquareDifferences));
+
+            string positionFen = position.GenerateFen();
+            string[] candidateList = ExpandCandidatesWithReversedDirections(candidates);
+            string? matchingMove = null;
+            foreach (string candidate in candidateList.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (candidate.Length is not (4 or 5))
+                    continue;
+
+                string from = candidate[..2];
+                string to = candidate[2..4];
+                if (position.GetPieceAt(from) == ' ' || from == to)
+                    continue;
+
+                ChessBoard nextPosition = new(positionFen);
+                if (!nextPosition.MakeMove(candidate) &&
+                    !nextPosition.MakeObservedMove(candidate))
+                    continue;
+
+                HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
+                int differences =
+                    expectedOccupiedSquares.Count(square => !observedOccupiedSquares.Contains(square)) +
+                    observedOccupiedSquares.Count(square => !expectedOccupiedSquares.Contains(square));
+                if (differences > maximumSquareDifferences)
+                    continue;
+
+                if (matchingMove != null)
+                    return null;
+                matchingMove = candidate;
+            }
+
+            return matchingMove;
+        }
+
         public static string? FindUniqueObservedMoveSupportedByOccupiedEndpoints(
             IEnumerable<string> candidates,
             ChessBoard position,
