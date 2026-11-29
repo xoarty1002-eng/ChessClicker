@@ -101,11 +101,7 @@ namespace ChessClicker
                     continue;
 
                 HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
-                int occupancyMismatches = expectedOccupiedSquares.Count(
-                    square => !observedOccupiedSquares.Contains(square)) +
-                    observedOccupiedSquares.Count(
-                        square => !expectedOccupiedSquares.Contains(square));
-                if (occupancyMismatches > 1 ||
+                if (!expectedOccupiedSquares.IsSubsetOf(observedOccupiedSquares) ||
                     observedOccupiedSquares.Contains(candidate[..2]) ||
                     !observedOccupiedSquares.Contains(candidate[2..4]))
                     continue;
