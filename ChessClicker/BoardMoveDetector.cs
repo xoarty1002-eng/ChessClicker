@@ -83,8 +83,13 @@ namespace ChessClicker
                     continue;
 
                 HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
-                if (observedOccupiedSquares.Contains(candidate[..2]) ||
-                    !expectedOccupiedSquares.IsSubsetOf(observedOccupiedSquares))
+                int occupancyMismatches = expectedOccupiedSquares.Count(
+                    square => !observedOccupiedSquares.Contains(square)) +
+                    observedOccupiedSquares.Count(
+                        square => !expectedOccupiedSquares.Contains(square));
+                if (occupancyMismatches > 1 ||
+                    observedOccupiedSquares.Contains(candidate[..2]) ||
+                    !observedOccupiedSquares.Contains(candidate[2..4]))
                     continue;
 
                 if (matchingMove != null)

@@ -133,6 +133,58 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void ConfirmsUniqueMoveDespiteOneMissingOccupiedSquareClassification()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("e7e6"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        observedOccupiedSquares.Remove("g8");
+
+        string? detectedMove = BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+            ["e7e6"], trackedPosition, observedOccupiedSquares, allowTurnMismatch: true);
+
+        Assert.Equal("e7e6", detectedMove);
+    }
+
+    [Fact]
+    public void ProcessesUniqueMoveLegalOnlyWhenIgnoringTrackedTurnDespiteOneArtifact()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeObservedMove("c7c5"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        observedOccupiedSquares.Add("a3");
+
+        string? detectedMove = BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+            ["c7c5"], trackedPosition, observedOccupiedSquares, allowTurnMismatch: true);
+
+        Assert.Equal("c7c5", detectedMove);
+        Assert.True(trackedPosition.MakeObservedMove(detectedMove!));
+        Assert.Equal("white", trackedPosition.Turn);
+    }
+
+    [Fact]
+    public void ProcessesWhiteMoveLegalOnlyWhenIgnoringTrackedTurnDespiteOneArtifact()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeObservedMove("e2e4"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        observedOccupiedSquares.Add("a3");
+
+        string? detectedMove = BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+            ["e2e4"], trackedPosition, observedOccupiedSquares, allowTurnMismatch: true);
+
+        Assert.Equal("e2e4", detectedMove);
+        Assert.True(trackedPosition.MakeObservedMove(detectedMove!));
+        Assert.Equal("black", trackedPosition.Turn);
+    }
+
+    [Fact]
     public void DoesNotTreatTheDisplayedPositionTwoMovesAheadAsOneMissedMove()
     {
         var trackedPosition = new ChessBoard(
