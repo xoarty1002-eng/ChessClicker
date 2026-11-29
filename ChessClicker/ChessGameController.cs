@@ -89,6 +89,80 @@ namespace ChessClicker
             _scanner.ResetStateTracking(boardImage);
         }
 
+        public async Task ProcessRecalibratedBoardFrameAsync(
+            Bitmap boardImage,
+            Rectangle bounds,
+            bool isWhiteView)
+        {
+            if (IsBusy) return;
+
+            IsBusy = true;
+            CancellationToken cancellationToken = _automationCancellation.Token;
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string? pendingMove = _moveConfirmation.PendingMove;
+                if (pendingMove != null &&
+                    ConfirmEngineMove(string.Empty, boardImage, isWhiteView))
+                {
+                    _scanner.ResetStateTracking(boardImage);
+                    NotifyBoardChanged();
+                    StatusChanged?.Invoke(
+                        $"[Move confirmed] {pendingMove} was detected on the board after live calibration.");
+                    if (StopIfGameOver())
+                        return;
+                    if (ShouldEngineMove(isWhiteView))
+                        await RequestEngineMoveCoreAsync(bounds, isWhiteView, cancellationToken);
+                    return;
+                }
+
+                if (pendingMove != null)
+                    _moveConfirmation.Cancel();
+                string? move = ApplyDetectedMove(
+                    string.Empty, boardImage, isWhiteView, out bool recoveredTurnMismatch);
+                _scanner.ResetStateTracking(boardImage);
+
+                if (move == null)
+                {
+                    if (pendingMove != null)
+                        _moveConfirmation.Expect(pendingMove);
+                    if (!BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView))
+                    {
+                        StatusChanged?.Invoke(
+                            "[Move not synchronized] Live calibration changed the board crop, but the displayed position could not be matched to one unique legal move; the tracked position was not changed.");
+                    }
+                    return;
+                }
+
+                _pendingClickedMove = null;
+                NotifyBoardChanged();
+                StatusChanged?.Invoke(
+                    pendingMove != null && recoveredTurnMismatch
+                        ? $"[Move recovered] The board shows {move}, not the expected engine move {pendingMove}; processed it despite the tracked turn mismatch after live calibration."
+                    : pendingMove != null
+                        ? $"[Move confirmed] The board shows {move}, not the expected engine move {pendingMove}; tracked the displayed move after live calibration."
+                    : recoveredTurnMismatch
+                        ? $"[Move recovered] Detected {move} from full-board piece occupancy after live calibration despite the tracked turn mismatch."
+                        : $"[Move confirmed] Detected {move} from full-board piece occupancy after live calibration.");
+                if (StopIfGameOver())
+                    return;
+                if (ShouldEngineMove(isWhiteView))
+                    await RequestEngineMoveCoreAsync(bounds, isWhiteView, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                StatusChanged?.Invoke("[Play] Automation stopped.");
+            }
+            catch (Exception ex)
+            {
+                StatusChanged?.Invoke($"[Automation Pipeline Failure] {ex.Message}");
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
         public void ResetPosition(string fen)
         {
             ResetPosition(fen, checkForGameOver: true);
@@ -671,8 +745,7 @@ namespace ChessClicker
                     _board);
                 if (string.IsNullOrEmpty(candidates))
                 {
-                    if (detectedSquares.Count > 0 &&
-                        ConfirmEngineMove(string.Empty, currentBoard, isWhiteView))
+                    if (ConfirmEngineMove(string.Empty, currentBoard, isWhiteView))
                     {
                         NotifyBoardChanged();
                         StatusChanged?.Invoke(
@@ -845,8 +918,8 @@ namespace ChessClicker
                     out IReadOnlySet<string> observedOccupiedSquares))
                 return false;
 
-            string? occupancyMove = BoardMoveDetector.FindUniqueMoveMatchingPosition(
-                _board, observedOccupiedSquares);
+            string? occupancyMove = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+                [pendingMove], _board, observedOccupiedSquares);
             if (!string.Equals(
                     occupancyMove, pendingMove, StringComparison.OrdinalIgnoreCase) ||
                 !_moveConfirmation.TryConfirm(occupancyMove, out string? confirmedMove) ||

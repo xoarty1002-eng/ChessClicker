@@ -80,6 +80,22 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void ConfirmsExpectedMoveFromOccupancyWithoutBrightnessCandidates()
+    {
+        var trackedPosition = new ChessBoard(
+            "4kb1r/pppp1ppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQ - 0 1");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("f8b4"));
+
+        Assert.Equal(
+            "f8b4",
+            BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+                ["f8b4"], trackedPosition, GetOccupiedSquares(displayedPosition)));
+        Assert.Null(BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+            ["f8b4"], trackedPosition, GetOccupiedSquares(trackedPosition)));
+    }
+
+    [Fact]
     public void DoesNotGuessWhenNoCandidateMatchesTheObservedOccupancy()
     {
         var position = new ChessBoard(ChessBoard.StandardStartingFen);

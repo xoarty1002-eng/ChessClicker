@@ -161,12 +161,16 @@ namespace ChessClicker
                         Rectangle? refinedBounds = await FindRefinedBoundsAsync(_activeBoardBounds);
                         if (refinedBounds is Rectangle refined && refined != _activeBoardBounds)
                         {
+                            Rectangle previousBounds = _activeBoardBounds;
                             _activeBoardBounds = BoardBoundsGeometry.ToSquare(refined);
                             SaveBoardBounds();
                             using Bitmap recalibratedFrame = _controller.CaptureBoard(_activeBoardBounds);
-                            _controller.ResetBoardTracking(recalibratedFrame);
                             SetPreview(recalibratedFrame);
-                            await _controller.ProcessBoardFrameAsync(
+                            Log(
+                                $"[Live calibration] Refined board bounds from " +
+                                $"({previousBounds.X},{previousBounds.Y},{previousBounds.Width}x{previousBounds.Height}) to " +
+                                $"({_activeBoardBounds.X},{_activeBoardBounds.Y},{_activeBoardBounds.Width}x{_activeBoardBounds.Height}).");
+                            await _controller.ProcessRecalibratedBoardFrameAsync(
                                 recalibratedFrame, _activeBoardBounds, _isWhiteView);
                             return;
                         }
