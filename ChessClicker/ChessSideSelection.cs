@@ -28,6 +28,15 @@ namespace ChessClicker
             return (activeColor == "white") == engineIsWhite;
         }
 
+        public static bool ShouldRunEngineAfterMove(
+            bool automationActive,
+            string playMode,
+            string engineSide,
+            bool isWhiteView,
+            string activeColor)
+            => automationActive &&
+               ShouldEngineMove(playMode, engineSide, isWhiteView, activeColor);
+
         private static void ValidateScreenSide(string screenSide)
         {
             if (screenSide is not ("Top" or "Bottom"))

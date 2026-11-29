@@ -96,6 +96,22 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void ConfirmsBlackE7E6FromBoardOccupancyAndAdvancesToWhiteTurn()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("e7e6"));
+
+        string? detectedMove = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+            ["e7e6"], trackedPosition, GetOccupiedSquares(displayedPosition));
+
+        Assert.Equal("e7e6", detectedMove);
+        Assert.True(trackedPosition.MakeMove(detectedMove!));
+        Assert.Equal("white", trackedPosition.Turn);
+    }
+
+    [Fact]
     public void DoesNotTreatTheDisplayedPositionTwoMovesAheadAsOneMissedMove()
     {
         var trackedPosition = new ChessBoard(

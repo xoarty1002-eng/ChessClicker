@@ -416,6 +416,14 @@ namespace ChessClicker
                         StatusChanged?.Invoke($"[Move confirmed] {pendingMove} was detected on the board.");
                         if (StopIfGameOver())
                             return;
+                        if (ChessSideSelection.ShouldRunEngineAfterMove(
+                                _automationActive,
+                                _settings.PlayMode,
+                                _settings.EngineSide,
+                                isWhiteView,
+                                _board.Turn))
+                            await RequestEngineMoveCoreAsync(
+                                bounds, isWhiteView, cancellationToken);
                     }
                     else
                     {
