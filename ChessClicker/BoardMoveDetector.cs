@@ -31,7 +31,7 @@ namespace ChessClicker
 
             string positionFen = position.GenerateFen();
             return FindUniqueLegalMove(
-                candidates,
+                ExpandCandidatesWithReversedDirections(candidates),
                 candidate =>
                 {
                     ChessBoard nextPosition = new(positionFen);
@@ -68,7 +68,7 @@ namespace ChessClicker
             string? matchingMove = null;
             string positionFen = position.GenerateFen();
             HashSet<string> distinctCandidates = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string candidate in candidates)
+            foreach (string candidate in ExpandCandidatesWithReversedDirections(candidates))
             {
                 if (candidate == null ||
                     (candidate.Length != 4 && candidate.Length != 5) ||
@@ -102,11 +102,7 @@ namespace ChessClicker
             ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
 
             string positionFen = position.GenerateFen();
-            string[] candidateList = candidates
-                .Where(candidate => candidate != null &&
-                                   (candidate.Length == 4 || candidate.Length == 5))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
+            string[] candidateList = ExpandCandidatesWithReversedDirections(candidates);
 
             string? matchingMove = null;
             foreach (string candidate in candidateList)
@@ -143,7 +139,7 @@ namespace ChessClicker
 
             string positionFen = position.GenerateFen();
             string? move = FindUniqueLegalMove(
-                candidates,
+                ExpandCandidatesWithReversedDirections(candidates),
                 candidate =>
                 {
                     ChessBoard nextPosition = new(positionFen);
@@ -218,7 +214,7 @@ namespace ChessClicker
             string? checkmatingMove = null;
             string positionFen = position.GenerateFen();
             HashSet<string> distinctCandidates = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string candidate in candidates)
+            foreach (string candidate in ExpandCandidatesWithReversedDirections(candidates))
             {
                 if (candidate == null ||
                     (candidate.Length != 4 && candidate.Length != 5) ||
@@ -270,6 +266,28 @@ namespace ChessClicker
             }
 
             return string.Join('|', candidates);
+        }
+
+        private static string[] ExpandCandidatesWithReversedDirections(
+            IEnumerable<string> candidates)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+
+            HashSet<string> expanded = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string candidate in candidates)
+            {
+                if (candidate == null ||
+                    (candidate.Length != 4 && candidate.Length != 5))
+                    continue;
+
+                expanded.Add(candidate);
+                string reversed = candidate[2..4] + candidate[..2];
+                if (candidate.Length == 5)
+                    reversed += candidate[4];
+                expanded.Add(reversed);
+            }
+
+            return expanded.ToArray();
         }
 
         private static IEnumerable<string> GetLegalMoves(ChessBoard position)

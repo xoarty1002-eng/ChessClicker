@@ -301,6 +301,35 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void ReversesF3g1CandidateToPassLegalG1f3Move()
+    {
+        var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("g1f3"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+
+        Assert.Equal("g1f3",
+            BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+                ["f3g1"], trackedPosition, observedOccupiedSquares));
+        Assert.Equal("g1f3",
+            BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+                ["f3g1"], trackedPosition, observedOccupiedSquares,
+                allowTurnMismatch: false));
+        Assert.Equal("g1f3",
+            BoardMoveDetector.FindUniqueLegalMoveForTrackedTurn(
+                ["f3g1"], trackedPosition));
+    }
+
+    [Fact]
+    public void RejectsReversedHighlightFallbackWhenTwoReversedMovesAreLegal()
+    {
+        var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+
+        Assert.Null(BoardMoveDetector.FindUniqueLegalMoveForTrackedTurn(
+            ["f3g1", "e2e4"], trackedPosition));
+    }
+
+    [Fact]
     public void ProcessesWhiteMoveLegalOnlyWhenIgnoringTrackedTurnDespiteOneArtifact()
     {
         var trackedPosition = new ChessBoard(
