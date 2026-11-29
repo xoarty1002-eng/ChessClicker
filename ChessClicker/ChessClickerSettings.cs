@@ -40,7 +40,7 @@ namespace ChessClicker
             string enginePath = "",
             string playMode = "Solo",
             string engineSide = "Bottom",
-            int stableBoardDurationMilliseconds = 500,
+            int stableBoardDurationMilliseconds = 100,
             int minimumPieceSignatureSeparationPercent = 8,
             bool processPossibleLegalTurn = true,
             int ambiguousMoveStableDurationMilliseconds = 1500)
@@ -63,10 +63,10 @@ namespace ChessClicker
                 throw new ArgumentException("Play mode must be Solo or Duo.", nameof(playMode));
             if (engineSide is not ("Top" or "Bottom"))
                 throw new ArgumentException("Engine side must be Top or Bottom.", nameof(engineSide));
-            if (stableBoardDurationMilliseconds < 500 || stableBoardDurationMilliseconds > 10000)
+            if (stableBoardDurationMilliseconds < 100 || stableBoardDurationMilliseconds > 10000)
                 throw new ArgumentOutOfRangeException(
                     nameof(stableBoardDurationMilliseconds),
-                    "Stable-board duration must be between 500 and 10000 milliseconds.");
+                    "Stable-board duration must be between 100 and 10000 milliseconds.");
             if (minimumPieceSignatureSeparationPercent is < 1 or > 100)
                 throw new ArgumentOutOfRangeException(
                     nameof(minimumPieceSignatureSeparationPercent),

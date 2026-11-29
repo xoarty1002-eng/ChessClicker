@@ -155,6 +155,7 @@ namespace ChessClicker
             {
                 _mouseInput.LeftButtonUp();
             }
+            _delay(TimeSpan.FromMilliseconds(50));
         }
     }
 }

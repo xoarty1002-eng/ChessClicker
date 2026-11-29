@@ -25,6 +25,18 @@ public sealed class ChessBoardObservedMoveTests
         Assert.True(board.ValidateMove(1, 3, 3, 3));
     }
 
+    [Fact]
+    public void AllowsTheLoggedBlackMoveAndRejectsMoveFromAnEmptySourceSquare()
+    {
+        var board = new ChessBoard(
+            "rnbqkb1r/pppppppp/5n2/8/3P4/4P3/PPP2PPP/RNBQKBNR b KQkq - 0 2");
+
+        Assert.Equal('p', board.GetPieceAt("e7"));
+        Assert.True(board.ValidateMove(1, 4, 2, 4));
+        Assert.Equal(' ', board.GetPieceAt("e5"));
+        Assert.False(board.ValidateMove(3, 4, 2, 2));
+    }
+
     [Theory]
     [InlineData("8/8/8/8/8/8/8/8 x")]
     [InlineData("8/8/8/8/8/8/8/7X w")]

@@ -75,7 +75,7 @@ namespace ChessClicker
             _framesPerSecondInput = CreateNumber(settings.FramesPerSecond, 1, 30);
             _brightnessThresholdInput = CreateNumber(settings.BrightnessThreshold, 1, 100);
             _previewSmoothingInput = CreateNumber(settings.PreviewSmoothingPercent, 0, 100, 5);
-            _stableBoardDurationInput = CreateNumber(settings.StableBoardDurationMilliseconds, 500, 10000, 100);
+            _stableBoardDurationInput = CreateNumber(settings.StableBoardDurationMilliseconds, 100, 10000, 100);
             _pieceSignatureSeparationInput =
                 CreateNumber(settings.MinimumPieceSignatureSeparationPercent, 1, 100);
             _ambiguousMoveStableDurationInput =

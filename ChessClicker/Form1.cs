@@ -450,7 +450,7 @@ namespace ChessClicker
                     return;
                 }
 
-                _controller.ResetBoardTracking(baseline);
+                _controller.ResetBoardTracking(baseline, positionVerified: true);
                 SetPreview(baseline);
                 _lastAutoCalibrationAttempt = DateTime.UtcNow;
                 _controller.StartAutomation();

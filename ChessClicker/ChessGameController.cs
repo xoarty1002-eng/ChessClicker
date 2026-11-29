@@ -16,6 +16,7 @@ namespace ChessClicker
         private readonly MoveConfirmation _moveConfirmation = new();
         private CancellationTokenSource _automationCancellation = new();
         private bool _automationActive;
+        private int[,]? _synchronizedBoardBrightness;
         private DateTimeOffset _lastIdlePositionAudit;
         private string? _pendingFromSquare;
         private bool? _lastDetectedWhiteView;
@@ -84,9 +85,12 @@ namespace ChessClicker
             }
         }
 
-        public void ResetBoardTracking(Bitmap boardImage)
+        public void ResetBoardTracking(Bitmap boardImage, bool positionVerified = false)
         {
             _scanner.ResetStateTracking(boardImage);
+            _synchronizedBoardBrightness = positionVerified
+                ? _scanner.ExtractGridBrightness(boardImage)
+                : null;
         }
 
         public bool BoardImageMatchesTrackedPosition(Bitmap boardImage, bool isWhiteView)
@@ -185,6 +189,7 @@ namespace ChessClicker
                 throw new InvalidOperationException("Cannot reset the tracked position while a move is being processed.");
 
             _board.CreateBoard(fen);
+            _synchronizedBoardBrightness = null;
             _pendingFromSquare = null;
             _pendingClickedMove = null;
             _moveConfirmation.Cancel();
@@ -710,7 +715,15 @@ namespace ChessClicker
             }
 
             using Bitmap baseline = CaptureBoard(bounds);
-            if (!BoardImageStillMatchesTrackedPosition(baseline, isWhiteView))
+            int[,] baselineBrightness = _scanner.ExtractGridBrightness(baseline);
+            bool unchangedSinceSynchronizedPosition =
+                _synchronizedBoardBrightness != null &&
+                BoardBrightnessAnalyzer.FindChangedSquares(
+                    _synchronizedBoardBrightness,
+                    baselineBrightness,
+                    _settings.BrightnessThreshold).Count == 0;
+            if (!unchangedSinceSynchronizedPosition &&
+                !BoardImageStillMatchesTrackedPosition(baseline, isWhiteView))
             {
                 string? recoveredMove = ApplyDetectedMove(
                     string.Empty, baseline, isWhiteView, out _);
@@ -734,10 +747,33 @@ namespace ChessClicker
                 return;
             }
 
+            _synchronizedBoardBrightness = baselineBrightness;
             _scanner.ResetStateTracking(baseline);
             _moveConfirmation.Expect(move);
+            if (!_board.ValidateMove(
+                    8 - (move[1] - '0'), move[0] - 'a',
+                    8 - (move[3] - '0'), move[2] - 'a'))
+            {
+                _moveConfirmation.Cancel();
+                StatusChanged?.Invoke(
+                    $"[Move blocked] {move} is no longer legal for {_board.Turn} to move; no clicks were sent.");
+                return;
+            }
+
             Point fromPoint = BoardMouseCoordinates.SquareCenter(move[..2], bounds, isWhiteView);
             Point toPoint = BoardMouseCoordinates.SquareCenter(move.Substring(2, 2), bounds, isWhiteView);
+            if (!string.Equals(
+                    BoardMouseCoordinates.ScreenPointToSquare(fromPoint, bounds, isWhiteView),
+                    move[..2], StringComparison.Ordinal) ||
+                !string.Equals(
+                    BoardMouseCoordinates.ScreenPointToSquare(toPoint, bounds, isWhiteView),
+                    move.Substring(2, 2), StringComparison.Ordinal))
+            {
+                _moveConfirmation.Cancel();
+                throw new InvalidOperationException(
+                    $"Calculated click targets for {move} do not map back to its source and destination squares.");
+            }
+
             StatusChanged?.Invoke(
                 $"[Click targets] {move[..2]}=({fromPoint.X},{fromPoint.Y}), " +
                 $"{move.Substring(2, 2)}=({toPoint.X},{toPoint.Y}); board crop " +
@@ -940,7 +976,10 @@ namespace ChessClicker
             bool isWhiteView)
         {
             if (ConfirmEngineMove(candidates))
+            {
+                RememberSynchronizedBoard(boardImage);
                 return true;
+            }
 
             if (_moveConfirmation.PendingMove is not string pendingMove ||
                 !PieceAppearanceImageSampler.TryExtractOccupiedSquares(
@@ -959,6 +998,7 @@ namespace ChessClicker
             if (_board.MakeMove(confirmedMove))
             {
                 _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+                RememberSynchronizedBoard(boardImage);
                 StatusChanged?.Invoke(
                     $"[Move verification] Confirmed {confirmedMove} by comparing full-board piece occupancy.");
                 return true;
@@ -984,12 +1024,14 @@ namespace ChessClicker
                 if (_board.MakeMove(move))
                 {
                     _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+                    RememberSynchronizedBoard(boardImage);
                     return move;
                 }
                 if (_settings.ProcessPossibleLegalTurn && _board.MakeObservedMove(move))
                 {
                     processedPossibleLegalTurn = true;
                     _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+                    RememberSynchronizedBoard(boardImage);
                     return move;
                 }
                 return null;
@@ -1001,6 +1043,7 @@ namespace ChessClicker
                 if (!_board.MakeMove(move))
                     return null;
                 _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+                RememberSynchronizedBoard(boardImage);
                 return move;
             }
 
@@ -1012,6 +1055,7 @@ namespace ChessClicker
                 {
                     processedPossibleLegalTurn = true;
                     _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+                    RememberSynchronizedBoard(boardImage);
                     return move;
                 }
             }
@@ -1033,6 +1077,7 @@ namespace ChessClicker
             if (_board.MakeMove(move))
             {
                 _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+                RememberSynchronizedBoard(boardImage);
                 return move;
             }
             if (!_settings.ProcessPossibleLegalTurn || !_board.MakeObservedMove(move))
@@ -1040,6 +1085,7 @@ namespace ChessClicker
 
             processedPossibleLegalTurn = true;
             _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+            RememberSynchronizedBoard(boardImage);
             return move;
         }
 
@@ -1105,6 +1151,7 @@ namespace ChessClicker
 
             NotifyBoardChanged();
             _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+            RememberSynchronizedBoard(stableBoard);
             StatusChanged?.Invoke(
                 moveMatchesTurn
                     ? $"[Idle audit] Recovered missed move {move}; tracked position synchronized."
@@ -1233,6 +1280,11 @@ namespace ChessClicker
         private void NotifyBoardChanged()
         {
             BoardChanged?.Invoke(_board.GetDebugBoardString());
+        }
+
+        private void RememberSynchronizedBoard(Bitmap boardImage)
+        {
+            _synchronizedBoardBrightness = _scanner.ExtractGridBrightness(boardImage);
         }
 
         private bool StopIfGameOver()

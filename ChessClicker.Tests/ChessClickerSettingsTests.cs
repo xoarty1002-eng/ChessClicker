@@ -28,7 +28,7 @@ public sealed class ChessClickerSettingsTests
         Assert.Equal(1000, ChessClickerSettings.Default.MoveTimeMilliseconds);
         Assert.Equal(20, ChessClickerSettings.Default.StockfishSkillLevel);
         Assert.Equal(10, ChessClickerSettings.Default.FramesPerSecond);
-        Assert.Equal(10, ChessClickerSettings.Default.RecommendedFramesPerSecond);
+        Assert.Equal(30, ChessClickerSettings.Default.RecommendedFramesPerSecond);
         Assert.Equal(18, ChessClickerSettings.Default.BrightnessThreshold);
         Assert.Equal("Green", ChessClickerSettings.Default.BoardTheme);
         Assert.False(ChessClickerSettings.Default.RandomizeStockfishSkill);
@@ -39,7 +39,7 @@ public sealed class ChessClickerSettingsTests
         Assert.Equal("", ChessClickerSettings.Default.EnginePath);
         Assert.Equal("Solo", ChessClickerSettings.Default.PlayMode);
         Assert.Equal("Bottom", ChessClickerSettings.Default.EngineSide);
-        Assert.Equal(500, ChessClickerSettings.Default.StableBoardDurationMilliseconds);
+        Assert.Equal(100, ChessClickerSettings.Default.StableBoardDurationMilliseconds);
         Assert.Equal(8, ChessClickerSettings.Default.MinimumPieceSignatureSeparationPercent);
         Assert.True(ChessClickerSettings.Default.ProcessPossibleLegalTurn);
         Assert.Equal(1500, ChessClickerSettings.Default.AmbiguousMoveStableDurationMilliseconds);
@@ -67,6 +67,15 @@ public sealed class ChessClickerSettingsTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new ChessClickerSettings(
             1000, 20, previewSmoothingPercent: smoothingPercent));
+    }
+
+    [Theory]
+    [InlineData(99)]
+    [InlineData(10001)]
+    public void RejectsStableBoardDurationsOutsideSupportedRange(int durationMilliseconds)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ChessClickerSettings(
+            1000, 20, stableBoardDurationMilliseconds: durationMilliseconds));
     }
 
     [Fact]
@@ -133,7 +142,7 @@ public sealed class ChessClickerSettingsTests
             Assert.False(loaded.CalibrateWhilePlaying);
             Assert.Equal("Solo", loaded.PlayMode);
             Assert.Equal("Bottom", loaded.EngineSide);
-            Assert.Equal(500, loaded.StableBoardDurationMilliseconds);
+            Assert.Equal(100, loaded.StableBoardDurationMilliseconds);
             Assert.Equal(10, loaded.FramesPerSecond);
             Assert.Equal(8, loaded.MinimumPieceSignatureSeparationPercent);
             Assert.True(loaded.ProcessPossibleLegalTurn);
@@ -183,7 +192,7 @@ public sealed class ChessClickerSettingsTests
     [InlineData("Invalid", "Bottom", 500)]
     [InlineData("Solo", "Left", 500)]
     [InlineData("Solo", "Bottom", -1)]
-    [InlineData("Solo", "Bottom", 499)]
+    [InlineData("Solo", "Bottom", 99)]
     [InlineData("Duo", "Top", 10001)]
     public void RejectsInvalidGameAndStabilitySettings(string mode, string side, int stableMilliseconds)
     {

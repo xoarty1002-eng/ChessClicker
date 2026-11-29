@@ -19,6 +19,23 @@ public sealed class MouseMoveExecutorTests
     }
 
     [Theory]
+    [InlineData("g8", 126, 778)]
+    [InlineData("f6", 204, 622)]
+    [InlineData("e7", 282, 700)]
+    [InlineData("e6", 282, 622)]
+    public void MapsLoggedBlackBottomMoveSquaresToTheirExpectedClickCenters(
+        string square, int x, int y)
+    {
+        Rectangle loggedBoardBounds = new(9, 192, 626, 626);
+        Point center = BoardMouseCoordinates.SquareCenter(
+            square, loggedBoardBounds, isWhiteView: false);
+
+        Assert.Equal(new Point(x, y), center);
+        Assert.Equal(square, BoardMouseCoordinates.ScreenPointToSquare(
+            center, loggedBoardBounds, isWhiteView: false));
+    }
+
+    [Theory]
     [InlineData(true, "a1", 100, 900)]
     [InlineData(true, "h8", 800, 200)]
     [InlineData(false, "a1", 800, 200)]
@@ -76,8 +93,10 @@ public sealed class MouseMoveExecutorTests
             {
                 TimeSpan.FromMilliseconds(80),
                 TimeSpan.FromMilliseconds(50),
+                TimeSpan.FromMilliseconds(50),
                 TimeSpan.FromMilliseconds(300),
                 TimeSpan.FromMilliseconds(80),
+                TimeSpan.FromMilliseconds(50),
                 TimeSpan.FromMilliseconds(50)
             },
             delays);
