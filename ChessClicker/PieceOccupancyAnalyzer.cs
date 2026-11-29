@@ -5,6 +5,45 @@ namespace ChessClicker
 {
     public static class PieceOccupancyAnalyzer
     {
+        public static bool HasStartingLayoutScores(double[,] scores, int expectedPieceCount)
+        {
+            ArgumentNullException.ThrowIfNull(scores);
+            if (scores.GetLength(0) != 8 || scores.GetLength(1) != 8)
+                throw new ArgumentException("Occupancy scores must contain an 8-by-8 grid.", nameof(scores));
+
+            if (expectedPieceCount != 32)
+                return false;
+
+            double edgeAverage = 0;
+            double middleAverage = 0;
+            double middleMaximum = 0;
+            int edgeCount = 0;
+            int middleCount = 0;
+            for (int rank = 0; rank < 8; rank++)
+            {
+                for (int file = 0; file < 8; file++)
+                {
+                    if (rank is 0 or 1 or 6 or 7)
+                    {
+                        edgeAverage += scores[rank, file];
+                        edgeCount++;
+                    }
+                    else
+                    {
+                        middleAverage += scores[rank, file];
+                        middleMaximum = Math.Max(middleMaximum, scores[rank, file]);
+                        middleCount++;
+                    }
+                }
+            }
+
+            edgeAverage /= edgeCount;
+            middleAverage /= middleCount;
+            return edgeAverage > middleAverage * 1.15 &&
+                   edgeAverage - middleAverage >= 1 &&
+                   middleMaximum < edgeAverage * 0.75;
+        }
+
         public static bool TrySelectTopOccupiedSquares(
             double[,] scores,
             int occupiedSquareCount,

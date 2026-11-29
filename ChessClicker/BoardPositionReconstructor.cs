@@ -21,6 +21,27 @@ namespace ChessClicker
             return differences <= maximumSquareDifferences;
         }
 
+        public static bool IsStandardStartingLayout(
+            IReadOnlySet<string> occupiedSquares)
+        {
+            ArgumentNullException.ThrowIfNull(occupiedSquares);
+
+            HashSet<string> standardOccupiedSquares = new(StringComparer.Ordinal);
+            for (char file = 'a'; file <= 'h'; file++)
+            {
+                for (char rank = '1'; rank <= '8'; rank++)
+                {
+                    if (rank is '1' or '2' or '7' or '8')
+                        standardOccupiedSquares.Add($"{file}{rank}");
+                }
+            }
+
+            return AreOccupancySquaresClose(
+                standardOccupiedSquares,
+                occupiedSquares,
+                maximumSquareDifferences: 2);
+        }
+
         public static bool TryCorrectStandardStartingTurn(string fen, out string correctedFen)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(fen);

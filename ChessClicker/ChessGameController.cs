@@ -253,6 +253,15 @@ namespace ChessClicker
                 return false;
             }
 
+            if (BoardPositionReconstructor.IsStandardStartingLayout(
+                    occupiedSquares))
+            {
+                ResetPosition(activeStartingFen);
+                StatusChanged?.Invoke(
+                    "[Position reconstructed] The visible board matches the standard starting layout.");
+                return true;
+            }
+
             inferredMove = BoardPositionReconstructor.FindSingleQuietMove(
                 startingPosition, occupiedSquares);
             if (inferredMove == null)

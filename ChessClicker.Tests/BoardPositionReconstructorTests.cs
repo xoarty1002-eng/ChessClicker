@@ -41,6 +41,32 @@ public sealed class BoardPositionReconstructorTests
     }
 
     [Fact]
+    public void DetectsStandardLayoutOnlyWhenEdgeRanksCarryThePieces()
+    {
+        double[,] standard = new double[8, 8];
+        for (int rank = 0; rank < 8; rank++)
+            for (int file = 0; file < 8; file++)
+                standard[rank, file] = rank is 0 or 1 or 6 or 7 ? 40 : 4;
+
+        Assert.True(PieceOccupancyAnalyzer.HasStartingLayoutScores(standard, 32));
+
+        standard[4, 4] = 40;
+        standard[6, 4] = 4;
+        Assert.False(PieceOccupancyAnalyzer.HasStartingLayoutScores(standard, 32));
+    }
+
+    [Fact]
+    public void RecognizesStandardLayoutWithMinorAmbiguity()
+    {
+        HashSet<string> observed = GetOccupiedSquares(
+            new ChessBoard(ChessBoard.StandardStartingFen));
+        observed.Remove("h1");
+        observed.Add("h3");
+
+        Assert.True(BoardPositionReconstructor.IsStandardStartingLayout(observed));
+    }
+
+    [Fact]
     public void ReconstructsOpeningMoveWithOneOccupancyAmbiguity()
     {
         var startingPosition = new ChessBoard(ChessBoard.StandardStartingFen);
