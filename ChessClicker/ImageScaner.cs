@@ -124,8 +124,10 @@ namespace ChessClicker
             if (!PendingChangeHasSettled(minimumStableDurationMilliseconds))
                 return null;
 
-            string candidates = BoardMoveDetector.CreateCandidates(
-                changedSquares, isWhiteView, trackedPosition);
+            string candidates = trackedPosition == null
+                ? BoardMoveDetector.CreateCandidates(changedSquares, isWhiteView)
+                : BoardMoveDetector.CreateExpandedCandidates(
+                    changedSquares, isWhiteView, trackedPosition);
             detectedSquares = changedSquares;
             _previousGridBrightness = currentBrightness;
             ResetPendingChange();

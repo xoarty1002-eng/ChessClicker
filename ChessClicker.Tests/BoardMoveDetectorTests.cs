@@ -393,6 +393,20 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void ExpandedCandidatesIncludeLegalMovesBeyondHighlightPair()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+        IReadOnlyList<(int Rank, int File)> changedSquares = [(0, 6), (7, 6)];
+
+        string candidates = BoardMoveDetector.CreateExpandedCandidates(
+            changedSquares, isWhiteView: true, trackedPosition);
+
+        Assert.Contains("g8f6", candidates.Split('|'));
+        Assert.Contains("g8g1", candidates.Split('|'));
+    }
+
+    [Fact]
     public void RejectsHighlightFallbackWhenTwoLegalMovesRemain()
     {
         var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);

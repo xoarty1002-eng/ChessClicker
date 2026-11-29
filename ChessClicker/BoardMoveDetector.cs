@@ -299,6 +299,25 @@ namespace ChessClicker
                 out _);
         }
 
+        public static string CreateExpandedCandidates(
+            IReadOnlyList<(int Rank, int File)> changedSquares,
+            bool isWhiteView,
+            ChessBoard position)
+        {
+            ArgumentNullException.ThrowIfNull(changedSquares);
+            ArgumentNullException.ThrowIfNull(position);
+
+            HashSet<string> candidates = new(StringComparer.OrdinalIgnoreCase);
+            string directCandidates = CreateCandidates(changedSquares, isWhiteView, position);
+            foreach (string candidate in directCandidates.Split('|', StringSplitOptions.RemoveEmptyEntries))
+                candidates.Add(candidate);
+
+            foreach (string legalMove in GetLegalMoves(position))
+                candidates.Add(legalMove);
+
+            return string.Join('|', candidates);
+        }
+
         public static string CreateCandidates(
             IReadOnlyList<(int Rank, int File)> changedSquares,
             bool isWhiteView,

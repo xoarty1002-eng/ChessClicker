@@ -1025,7 +1025,7 @@ namespace ChessClicker
                     _scanner.ExtractGridBrightness(finalBoard),
                     _settings.BrightnessThreshold);
             string changedSquareList = FormatDetectedSquares(changedSquares, isWhiteView);
-            string finalCandidates = BoardMoveDetector.CreateCandidates(
+            string finalCandidates = BoardMoveDetector.CreateExpandedCandidates(
                 changedSquares, isWhiteView, _board);
             string timeoutDetectionSummary = string.IsNullOrEmpty(finalCandidates)
                 ? "No move candidates could be generated."
@@ -1189,7 +1189,7 @@ namespace ChessClicker
                 if (changedSquares.Count == 0)
                     continue;
 
-                string candidates = BoardMoveDetector.CreateCandidates(
+                string candidates = BoardMoveDetector.CreateExpandedCandidates(
                     changedSquares, isWhiteView, _board);
                 if (string.IsNullOrEmpty(candidates))
                     continue;
