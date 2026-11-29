@@ -88,6 +88,23 @@ public sealed class BoardPositionReconstructorTests
     }
 
     [Fact]
+    public void SelectsExactConfiguredCountBeforeNeighboringCounts()
+    {
+        double[,] scores = new double[8, 8];
+        for (int index = 0; index < 32; index++)
+            scores[index / 8, index % 8] = 20;
+        scores[4, 0] = 19;
+
+        Assert.True(PieceOccupancyAnalyzer.TrySelectOccupiedSquares(
+            scores, 32, 32, minimumSeparation: 1, out bool[,] exact));
+        Assert.Equal(32, CountOccupied(exact));
+
+        Assert.True(PieceOccupancyAnalyzer.TrySelectOccupiedSquares(
+            scores, 30, 34, minimumSeparation: 1, out bool[,] range));
+        Assert.True(CountOccupied(range) is >= 30 and <= 34);
+    }
+
+    [Fact]
     public void DoesNotTreatAnEmptyBoardAsTheConfiguredStartingPosition()
     {
         double[,] emptyBoardScores = new double[8, 8];

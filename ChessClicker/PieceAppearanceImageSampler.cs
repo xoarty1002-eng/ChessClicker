@@ -34,10 +34,38 @@ namespace ChessClicker
                 return false;
             }
 
-            int minimumPieceCount = Math.Max(1, pieceCount - 1);
-            if (!PieceOccupancyAnalyzer.TrySelectOccupiedSquares(
-                    scores, minimumPieceCount, pieceCount,
-                    minimumSeparation: 8, out bool[,] screenOccupancy))
+            bool[,]? screenOccupancy = null;
+            foreach (double separation in new[] { 8.0, 4.0, 2.0, 1.0 })
+            {
+                if (PieceOccupancyAnalyzer.TrySelectOccupiedSquares(
+                        scores, pieceCount, pieceCount,
+                        minimumSeparation: separation, out bool[,] exactOccupancy))
+                {
+                    screenOccupancy = exactOccupancy;
+                    break;
+                }
+            }
+
+            if (screenOccupancy == null)
+            {
+                int lowestCount = Math.Max(1, pieceCount - 2);
+                int highestCount = Math.Min(64, pieceCount + 2);
+                foreach (double separation in new[] { 4.0, 2.0, 1.0 })
+                {
+                    if (PieceOccupancyAnalyzer.TrySelectOccupiedSquares(
+                            scores,
+                            lowestCount,
+                            highestCount,
+                            minimumSeparation: separation,
+                            out bool[,] fallbackOccupancy))
+                    {
+                        screenOccupancy = fallbackOccupancy;
+                        break;
+                    }
+                }
+            }
+
+            if (screenOccupancy == null)
             {
                 occupiedSquares = new HashSet<string>(StringComparer.Ordinal);
                 return false;
