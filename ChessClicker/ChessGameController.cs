@@ -1159,6 +1159,8 @@ namespace ChessClicker
                 moves, _board, observedOccupiedSquares);
             move ??= BoardMoveDetector.FindUniqueMoveMatchingPosition(
                 _board, observedOccupiedSquares);
+            move ??= BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+                moves, _board, observedOccupiedSquares, _settings.ProcessPossibleLegalTurn);
             if (move == null)
                 return null;
 

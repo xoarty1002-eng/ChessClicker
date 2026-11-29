@@ -56,6 +56,46 @@ namespace ChessClicker
             return matchingMove;
         }
 
+        public static string? FindUniqueMoveSupportedByObservedOccupancy(
+            IEnumerable<string> candidates,
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares,
+            bool allowTurnMismatch)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+
+            string positionFen = position.GenerateFen();
+            string? matchingMove = null;
+            HashSet<string> distinctCandidates = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string candidate in candidates)
+            {
+                if (candidate == null ||
+                    (candidate.Length != 4 && candidate.Length != 5) ||
+                    !distinctCandidates.Add(candidate))
+                    continue;
+
+                ChessBoard nextPosition = new(positionFen);
+                bool legalForTurn = nextPosition.MakeMove(candidate);
+                if (!legalForTurn &&
+                    (!allowTurnMismatch || !nextPosition.MakeObservedMove(candidate)))
+                    continue;
+
+                HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
+                if (observedOccupiedSquares.Contains(candidate[..2]) ||
+                    !expectedOccupiedSquares.IsSubsetOf(observedOccupiedSquares))
+                    continue;
+
+                if (matchingMove != null)
+                    return null;
+
+                matchingMove = candidate;
+            }
+
+            return matchingMove;
+        }
+
         public static string? FindUniqueMoveMatchingPosition(
             ChessBoard position,
             IReadOnlySet<string> observedOccupiedSquares)
