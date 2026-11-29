@@ -308,6 +308,25 @@ public sealed class BoardMoveDetectorTests
                 observedOccupiedSquares, maximumSquareDifferences: 4));
     }
 
+    [Theory]
+    [InlineData("c6e5")]
+    [InlineData("c6d4")]
+    public void ResolvesC6ReplyAgainstD5AndE5Artifacts(string move)
+    {
+        var trackedPosition = new ChessBoard(
+            "r1bqkbnr/p1pppppp/1pn5/3P4/8/8/PPP2PPP/RNBQKBNR b KQkq - 0 3");
+
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeObservedMove(move));
+
+        string candidates = $"{move}|d5d4|c6d5|e5d4";
+        string? detectedMove = BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+            candidates.Split('|'), trackedPosition,
+            GetOccupiedSquares(displayedPosition));
+
+        Assert.Equal(move, detectedMove);
+    }
+
     [Fact]
     public void RejectsWhiteKnightMoveWhenBlackIsTrackedToMove()
     {
