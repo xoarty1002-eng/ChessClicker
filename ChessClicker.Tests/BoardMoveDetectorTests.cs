@@ -162,6 +162,24 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void DoesNotReverseNf3WhenOnlyHighlightsMakeF3g1LookLikeALegalMove()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnb1kb1r/ppp2ppp/3q4/4p3/3P4/2NB1N2/PPP2PPP/R1BQK2R b KQkq - 1 8");
+        string originalFen = trackedPosition.GenerateFen();
+        IReadOnlySet<string> observedOccupiedSquares = GetOccupiedSquares(trackedPosition);
+
+        Assert.True(IsLegalIgnoringTurn(trackedPosition, "f3g1"));
+        Assert.Null(BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+            ["f3g1"], trackedPosition, observedOccupiedSquares));
+        Assert.Null(BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+            ["f3g1"], trackedPosition, observedOccupiedSquares, allowTurnMismatch: true));
+        Assert.Equal('N', trackedPosition.GetPieceAt("f3"));
+        Assert.Equal(' ', trackedPosition.GetPieceAt("g1"));
+        Assert.Equal(originalFen, trackedPosition.GenerateFen());
+    }
+
+    [Fact]
     public void ProcessesUniqueMoveLegalOnlyWhenIgnoringTrackedTurnDespiteOneArtifact()
     {
         var trackedPosition = new ChessBoard(
@@ -195,35 +213,6 @@ public sealed class BoardMoveDetectorTests
         Assert.Equal("e2e4", detectedMove);
         Assert.True(trackedPosition.MakeObservedMove(detectedMove!));
         Assert.Equal("black", trackedPosition.Turn);
-    }
-
-    [Theory]
-    [InlineData(ChessBoard.StandardStartingFen, "e2e4", false, "e2e4")]
-    [InlineData("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", "b8c6", false, "b8c6")]
-    [InlineData("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", "e2e4", true, "e2e4")]
-    [InlineData("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", "e2e4", false, null)]
-    public void RecognizesUniqueMoveCandidatesForEitherSide(
-        string fen,
-        string candidates,
-        bool allowTurnMismatch,
-        string? expectedMove)
-    {
-        var position = new ChessBoard(fen);
-
-        string? move = BoardMoveDetector.FindUniqueMoveForTurn(
-            candidates.Split('|'), position, allowTurnMismatch);
-
-        Assert.Equal(expectedMove, move);
-    }
-
-    [Fact]
-    public void DoesNotSelectAmongMultipleLegalMovesWhenOccupancyIsNoisy()
-    {
-        var position = new ChessBoard(
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
-
-        Assert.Null(BoardMoveDetector.FindUniqueMoveForTurn(
-            ["b8c6", "e7e6"], position, allowTurnMismatch: true));
     }
 
     [Fact]

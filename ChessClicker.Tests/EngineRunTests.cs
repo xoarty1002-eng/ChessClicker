@@ -21,7 +21,8 @@ public sealed class EngineRunTests
 
         try
         {
-            var engine = new EngineRun();
+            List<string> logMessages = new();
+            var engine = new EngineRun { Log = logMessages.Add };
             string configuredPath = await engine.EnsureEngineInstalledAsync(executablePath);
             string move = await engine.GetBestMoveAsync(
                 configuredPath, ChessBoard.StandardStartingFen, moveTimeMs: 100, skillLevel: 7);
@@ -35,6 +36,10 @@ public sealed class EngineRunTests
             Assert.Contains($"position fen {ChessBoard.StandardStartingFen}", transcript);
             Assert.Contains("go movetime 100", transcript);
             Assert.Contains("quit", transcript);
+            Assert.Contains(
+                $"[Engine query] setoption name Skill Level value 7 | position fen {ChessBoard.StandardStartingFen} | go movetime 100",
+                logMessages);
+            Assert.Contains("[Engine response] bestmove e2e4", logMessages);
         }
         finally
         {
@@ -58,12 +63,17 @@ public sealed class EngineRunTests
 
         try
         {
-            string move = await new EngineRun().GetBestMoveAsync(
+            List<string> logMessages = new();
+            var engine = new EngineRun { Log = logMessages.Add };
+            string move = await engine.GetBestMoveAsync(
                 executablePath, ChessBoard.StandardStartingFen, moveTimeMs: 100, skillLevel: 7);
             string transcript = File.ReadAllText(transcriptPath);
 
             Assert.Equal("e2e4", move);
             Assert.DoesNotContain("setoption name Skill Level", transcript);
+            Assert.Contains(
+                $"[Engine query] position fen {ChessBoard.StandardStartingFen} | go movetime 100",
+                logMessages);
         }
         finally
         {

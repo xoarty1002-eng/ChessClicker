@@ -22,27 +22,6 @@ namespace ChessClicker
             return legalMoves.Length == 1 ? legalMoves[0] : null;
         }
 
-        public static string? FindUniqueMoveForTurn(
-            IEnumerable<string> candidates,
-            ChessBoard position,
-            bool allowTurnMismatch)
-        {
-            ArgumentNullException.ThrowIfNull(candidates);
-            ArgumentNullException.ThrowIfNull(position);
-
-            string[] candidateMoves = candidates.ToArray();
-            string? move = FindUniqueLegalMove(
-                candidateMoves,
-                candidate => IsLegalMove(position, candidate, ignoreTurn: true));
-            if (move == null)
-                return null;
-
-            return allowTurnMismatch ||
-                   IsLegalMove(position, move, ignoreTurn: false)
-                ? move
-                : null;
-        }
-
         public static bool IsSourceSquareOccupied(
             string move,
             ChessBoard position,
@@ -303,24 +282,6 @@ namespace ChessClicker
                 }
 
             return occupiedSquares;
-        }
-
-        private static bool IsLegalMove(ChessBoard position, string move, bool ignoreTurn)
-        {
-            if (move.Length < 4 ||
-                move[0] is < 'a' or > 'h' ||
-                move[1] is < '1' or > '8' ||
-                move[2] is < 'a' or > 'h' ||
-                move[3] is < '1' or > '8')
-                return false;
-
-            return ignoreTurn
-                ? position.ValidateMoveIgnoringTurn(
-                    8 - (move[1] - '0'), move[0] - 'a',
-                    8 - (move[3] - '0'), move[2] - 'a')
-                : position.ValidateMove(
-                    8 - (move[1] - '0'), move[0] - 'a',
-                    8 - (move[3] - '0'), move[2] - 'a');
         }
 
         private static string? GetCastlingMove(HashSet<string> changedSquares)

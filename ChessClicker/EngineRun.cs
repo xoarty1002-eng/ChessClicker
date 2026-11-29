@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -15,6 +16,8 @@ namespace ChessClicker
     {
         private const string EngineReleaseUrl = "https://api.github.com/repos/official-stockfish/Stockfish/releases/latest";
         private const string EngineFolderName = "StockfishEngine";
+
+        public Action<string>? Log { get; set; }
 
         public async Task<string> EnsureEngineInstalledAsync(string configuredPath = "")
         {
@@ -142,16 +145,26 @@ namespace ChessClicker
                         break;
                 }
 
+                List<string> queryCommands = new();
                 if (supportsSkillLevel)
-                    await input.WriteLineAsync($"setoption name Skill Level value {skillLevel}");
+                {
+                    string skillCommand = $"setoption name Skill Level value {skillLevel}";
+                    await input.WriteLineAsync(skillCommand);
+                    queryCommands.Add(skillCommand);
+                }
                 await input.WriteLineAsync("ucinewgame");
                 await input.WriteLineAsync("isready");
                 await input.FlushAsync(linkedToken.Token);
                 await ReadUntilAsync(output, linkedToken.Token, "readyok");
 
-                await input.WriteLineAsync($"position fen {fen}");
-                await input.WriteLineAsync($"go movetime {moveTimeMs}");
+                string positionCommand = $"position fen {fen}";
+                string searchCommand = $"go movetime {moveTimeMs}";
+                await input.WriteLineAsync(positionCommand);
+                await input.WriteLineAsync(searchCommand);
                 await input.FlushAsync(linkedToken.Token);
+                queryCommands.Add(positionCommand);
+                queryCommands.Add(searchCommand);
+                Log?.Invoke($"[Engine query] {string.Join(" | ", queryCommands)}");
 
                 while (true)
                 {
@@ -161,6 +174,7 @@ namespace ChessClicker
                     string[] tokens = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                     if (tokens.Length < 2)
                         throw new InvalidDataException("The UCI engine returned an incomplete bestmove response.");
+                    Log?.Invoke($"[Engine response] {line}");
                     return tokens[1];
                 }
             }

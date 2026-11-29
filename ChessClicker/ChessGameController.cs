@@ -32,6 +32,7 @@ namespace ChessClicker
         public ChessGameController()
         {
             _clicker.Log = message => StatusChanged?.Invoke(message);
+            _engine.Log = message => StatusChanged?.Invoke(message);
         }
 
         public event Action<string>? StatusChanged;
@@ -406,7 +407,6 @@ namespace ChessClicker
                 StatusChanged?.Invoke($"[Board detection] {detectionSummary}");
 
                 if (BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView) &&
-                    !HasUniqueMoveCandidate(candidates) &&
                     !HasUniqueMoveSupportedByObservedOccupancy(
                         candidates, boardImage, isWhiteView))
                 {
@@ -945,7 +945,6 @@ namespace ChessClicker
                 StatusChanged?.Invoke($"[Board detection] {detectionSummary}");
 
                 if (BoardImageStillMatchesTrackedPosition(currentBoard, isWhiteView) &&
-                    !HasUniqueMoveCandidate(candidates) &&
                     !HasUniqueMoveSupportedByObservedOccupancy(
                         candidates, currentBoard, isWhiteView))
                 {
@@ -1174,20 +1173,17 @@ namespace ChessClicker
                 return null;
             }
 
-            if (PieceAppearanceImageSampler.TryExtractOccupiedSquares(
+            if (!PieceAppearanceImageSampler.TryExtractOccupiedSquares(
                     boardImage, _board, isWhiteView,
                     out IReadOnlySet<string> observedOccupiedSquares))
-            {
-                move = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
-                    moves, _board, observedOccupiedSquares);
-                move ??= BoardMoveDetector.FindUniqueMoveMatchingPosition(
-                    _board, observedOccupiedSquares);
-                move ??= BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
-                    moves, _board, observedOccupiedSquares, _settings.ProcessPossibleLegalTurn);
-            }
+                return null;
 
-            move ??= BoardMoveDetector.FindUniqueMoveForTurn(
-                moves, _board, _settings.ProcessPossibleLegalTurn);
+            move = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+                moves, _board, observedOccupiedSquares);
+            move ??= BoardMoveDetector.FindUniqueMoveMatchingPosition(
+                _board, observedOccupiedSquares);
+            move ??= BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+                moves, _board, observedOccupiedSquares, _settings.ProcessPossibleLegalTurn);
             if (move == null)
                 return null;
 
@@ -1208,12 +1204,6 @@ namespace ChessClicker
             RememberSynchronizedBoard(boardImage);
             return move;
         }
-
-        private bool HasUniqueMoveCandidate(string candidates) =>
-            BoardMoveDetector.FindUniqueMoveForTurn(
-                candidates.Split('|', StringSplitOptions.RemoveEmptyEntries),
-                _board,
-                _settings.ProcessPossibleLegalTurn) != null;
 
         private async Task<bool> AuditPositionAfterInactivityAsync(
             Rectangle bounds,
