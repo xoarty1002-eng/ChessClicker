@@ -872,11 +872,18 @@ namespace ChessClicker
                 $"{move.Substring(2, 2)}=({toPoint.X},{toPoint.Y}); board crop " +
                 $"({bounds.X},{bounds.Y},{bounds.Width}x{bounds.Height}), " +
                 $"bottom {(isWhiteView ? "White" : "Black")}; tracked {_board.Turn} to move.");
+            bool doubleClickedQueenPromotion =
+                _settings.DoubleClickQueenPromotion &&
+                move.Length == 5 &&
+                char.ToLowerInvariant(move[4]) == 'q';
             try
             {
-                _clicker.ExecuteMoveOnScreen(move, bounds, isWhiteView);
+                _clicker.ExecuteMoveOnScreen(
+                    move, bounds, isWhiteView, _settings.DoubleClickQueenPromotion);
                 StatusChanged?.Invoke(
-                    $"[Click input] Sent source and destination clicks for {move} to " +
+                    $"[Click input] Sent source and destination clicks" +
+                    $"{(doubleClickedQueenPromotion ? ", including a second queen-promotion destination click" : string.Empty)} " +
+                    $"for {move} to " +
                     $"({fromPoint.X},{fromPoint.Y}) then ({toPoint.X},{toPoint.Y}).");
             }
             catch (Exception ex)
@@ -1184,6 +1191,8 @@ namespace ChessClicker
                 _board, observedOccupiedSquares);
             move ??= BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
                 moves, _board, observedOccupiedSquares, _settings.ProcessPossibleLegalTurn);
+            move ??= BoardMoveDetector.FindUniqueLegalMoveSupportedByObservedEndpoints(
+                moves, _board, observedOccupiedSquares);
             if (move == null)
                 return null;
 

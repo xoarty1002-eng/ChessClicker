@@ -27,6 +27,7 @@ namespace ChessClicker
         public int MinimumPieceSignatureSeparationPercent { get; }
         public bool ProcessPossibleLegalTurn { get; }
         public int AmbiguousMoveStableDurationMilliseconds { get; }
+        public bool DoubleClickQueenPromotion { get; }
 
         [JsonConstructor]
         public ChessClickerSettings(
@@ -46,7 +47,8 @@ namespace ChessClicker
             int stableBoardDurationMilliseconds = 500,
             int minimumPieceSignatureSeparationPercent = 8,
             bool processPossibleLegalTurn = true,
-            int ambiguousMoveStableDurationMilliseconds = 1500)
+            int ambiguousMoveStableDurationMilliseconds = 1500,
+            bool doubleClickQueenPromotion = true)
         {
             if (moveTimeMilliseconds < 100 || moveTimeMilliseconds > 10000)
                 throw new ArgumentOutOfRangeException(nameof(moveTimeMilliseconds), "Move time must be between 100 and 10000 milliseconds.");
@@ -98,6 +100,7 @@ namespace ChessClicker
             MinimumPieceSignatureSeparationPercent = minimumPieceSignatureSeparationPercent;
             ProcessPossibleLegalTurn = processPossibleLegalTurn;
             AmbiguousMoveStableDurationMilliseconds = ambiguousMoveStableDurationMilliseconds;
+            DoubleClickQueenPromotion = doubleClickQueenPromotion;
         }
 
         public int RecommendedFramesPerSecond =>
@@ -152,7 +155,8 @@ namespace ChessClicker
                 stableBoardDurationMilliseconds,
                 MinimumPieceSignatureSeparationPercent,
                 ProcessPossibleLegalTurn,
-                AmbiguousMoveStableDurationMilliseconds);
+                AmbiguousMoveStableDurationMilliseconds,
+                DoubleClickQueenPromotion);
 
         public void SaveToFile(string path)
         {

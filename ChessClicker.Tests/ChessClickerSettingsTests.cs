@@ -115,6 +115,7 @@ public sealed class ChessClickerSettingsTests
         Assert.Equal(8, ChessClickerSettings.Default.MinimumPieceSignatureSeparationPercent);
         Assert.True(ChessClickerSettings.Default.ProcessPossibleLegalTurn);
         Assert.Equal(1500, ChessClickerSettings.Default.AmbiguousMoveStableDurationMilliseconds);
+        Assert.True(ChessClickerSettings.Default.DoubleClickQueenPromotion);
     }
 
     [Theory]
@@ -164,7 +165,8 @@ public sealed class ChessClickerSettingsTests
         const string midgameFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1";
         var expected = new ChessClickerSettings(
             1500, 14, 12, 22, "Blue", true, 3, true, 75, midgameFen,
-            "/engines/example-engine", "Duo", "Top", 1200, 17, false, 2300);
+            "/engines/example-engine", "Duo", "Top", 1200, 17, false, 2300,
+            doubleClickQueenPromotion: false);
 
         try
         {
@@ -188,6 +190,7 @@ public sealed class ChessClickerSettingsTests
             Assert.Equal(expected.MinimumPieceSignatureSeparationPercent, actual.MinimumPieceSignatureSeparationPercent);
             Assert.Equal(expected.ProcessPossibleLegalTurn, actual.ProcessPossibleLegalTurn);
             Assert.Equal(expected.AmbiguousMoveStableDurationMilliseconds, actual.AmbiguousMoveStableDurationMilliseconds);
+            Assert.Equal(expected.DoubleClickQueenPromotion, actual.DoubleClickQueenPromotion);
         }
         finally
         {

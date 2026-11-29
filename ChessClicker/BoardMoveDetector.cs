@@ -115,6 +115,32 @@ namespace ChessClicker
             return matchingMove;
         }
 
+        public static string? FindUniqueLegalMoveSupportedByObservedEndpoints(
+            IEnumerable<string> candidates,
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+
+            string positionFen = position.GenerateFen();
+            string? move = FindUniqueLegalMove(
+                candidates,
+                candidate =>
+                {
+                    ChessBoard nextPosition = new(positionFen);
+                    return nextPosition.MakeMove(candidate);
+                });
+            if (move == null ||
+                observedOccupiedSquares.Contains(move[..2]) ||
+                !observedOccupiedSquares.Contains(move[2..4]) ||
+                FindUniqueTwoPlySequenceMatchingPosition(position, observedOccupiedSquares) != null)
+                return null;
+
+            return move;
+        }
+
         public static string? FindUniqueMoveMatchingPosition(
             ChessBoard position,
             IReadOnlySet<string> observedOccupiedSquares)

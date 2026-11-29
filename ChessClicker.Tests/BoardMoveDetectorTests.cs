@@ -146,17 +146,35 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
-    public void RejectsCandidateWhenAnExpectedOccupiedSquareIsMissing()
+    public void RecoversUniqueLegalMoveWhenAnUnrelatedOccupiedSquareIsMissing()
     {
         var trackedPosition = new ChessBoard(
-            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
+            "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2");
         var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
-        Assert.True(displayedPosition.MakeMove("e7e6"));
+        Assert.True(displayedPosition.MakeMove("a7a5"));
         HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
-        observedOccupiedSquares.Remove("g8");
+        observedOccupiedSquares.Remove("b1");
+        observedOccupiedSquares.Add("g1");
+
+        Assert.Null(BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+            ["a7a5"], trackedPosition, observedOccupiedSquares, allowTurnMismatch: true));
+
+        string? detectedMove = BoardMoveDetector.FindUniqueLegalMoveSupportedByObservedEndpoints(
+            ["a7a5"], trackedPosition, observedOccupiedSquares);
+
+        Assert.Equal("a7a5", detectedMove);
+        Assert.True(trackedPosition.MakeMove(detectedMove!));
+        Assert.Equal("white", trackedPosition.Turn);
+    }
+
+    [Fact]
+    public void RejectsCandidateWhenItsSourceStillAppearsOccupied()
+    {
+        var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(trackedPosition);
 
         string? detectedMove = BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
-            ["e7e6"], trackedPosition, observedOccupiedSquares, allowTurnMismatch: true);
+            ["e2e4"], trackedPosition, observedOccupiedSquares, allowTurnMismatch: true);
 
         Assert.Null(detectedMove);
     }
@@ -174,6 +192,8 @@ public sealed class BoardMoveDetectorTests
             ["f3g1"], trackedPosition, observedOccupiedSquares));
         Assert.Null(BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
             ["f3g1"], trackedPosition, observedOccupiedSquares, allowTurnMismatch: true));
+        Assert.Null(BoardMoveDetector.FindUniqueLegalMoveSupportedByObservedEndpoints(
+            ["f3g1"], trackedPosition, observedOccupiedSquares));
         Assert.Equal('N', trackedPosition.GetPieceAt("f3"));
         Assert.Equal(' ', trackedPosition.GetPieceAt("g1"));
         Assert.Equal(originalFen, trackedPosition.GenerateFen());
@@ -284,6 +304,8 @@ public sealed class BoardMoveDetectorTests
         Assert.Null(BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
             noisyCandidates, trackedPosition, GetOccupiedSquares(displayedPosition),
             allowTurnMismatch: true));
+        Assert.Null(BoardMoveDetector.FindUniqueLegalMoveSupportedByObservedEndpoints(
+            noisyCandidates, trackedPosition, GetOccupiedSquares(displayedPosition)));
 
         IReadOnlyList<string>? recoveredSequence =
             BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPosition(

@@ -122,11 +122,19 @@ namespace ChessClicker
             _delay = delay ?? throw new ArgumentNullException(nameof(delay));
         }
 
-        public void ExecuteMove(string uciMove, Rectangle boardBounds, bool isWhiteView)
+        public void ExecuteMove(
+            string uciMove,
+            Rectangle boardBounds,
+            bool isWhiteView,
+            bool doubleClickQueenPromotion = false)
         {
             uciMove = ChessMoveNotation.Normalize(uciMove);
             string fromSquare = uciMove[..2];
             string toSquare = uciMove.Substring(2, 2);
+            bool repeatQueenPromotionClick =
+                doubleClickQueenPromotion &&
+                uciMove.Length == 5 &&
+                char.ToLowerInvariant(uciMove[4]) == 'q';
 
             Point from = BoardMouseCoordinates.SquareCenter(fromSquare, boardBounds, isWhiteView);
             Point to = BoardMouseCoordinates.SquareCenter(toSquare, boardBounds, isWhiteView);
@@ -134,9 +142,21 @@ namespace ChessClicker
 
             try
             {
-                ClickSquare(fromSquare, from, TimeSpan.FromMilliseconds(100));
+                ClickSquare(
+                    fromSquare, from,
+                    TimeSpan.FromMilliseconds(100),
+                    TimeSpan.FromMilliseconds(50));
                 _delay(TimeSpan.FromMilliseconds(300));
-                ClickSquare(toSquare, to, TimeSpan.FromMilliseconds(100));
+                ClickSquare(
+                    toSquare, to, TimeSpan.FromMilliseconds(100),
+                    repeatQueenPromotionClick ? TimeSpan.Zero : TimeSpan.FromMilliseconds(50));
+                if (repeatQueenPromotionClick)
+                {
+                    _delay(TimeSpan.FromMilliseconds(100));
+                    ClickSquare(
+                        toSquare, to, TimeSpan.Zero,
+                        TimeSpan.FromMilliseconds(50));
+                }
             }
             finally
             {
@@ -144,7 +164,11 @@ namespace ChessClicker
             }
         }
 
-        private void ClickSquare(string squareName, Point square, TimeSpan beforeClickDelay)
+        private void ClickSquare(
+            string squareName,
+            Point square,
+            TimeSpan beforeClickDelay,
+            TimeSpan afterClickDelay)
         {
             _mouseInput.Position = square;
             _delay(beforeClickDelay);
@@ -154,7 +178,8 @@ namespace ChessClicker
             Log?.Invoke($"[Desktop clicker] Left-button down accepted on {squareName}.");
             try
             {
-                _delay(TimeSpan.FromMilliseconds(50));
+                if (afterClickDelay > TimeSpan.Zero)
+                    _delay(afterClickDelay);
             }
             finally
             {

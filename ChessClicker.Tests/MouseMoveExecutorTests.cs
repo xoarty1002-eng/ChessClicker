@@ -128,6 +128,67 @@ public sealed class MouseMoveExecutorTests
     }
 
     [Fact]
+    public void ExecuteMoveClicksQueenPromotionDestinationTwiceWithOneHundredMillisecondInterval()
+    {
+        var mouse = new FakeMouseInput { Position = new Point(17, 29) };
+        mouse.Events.Clear();
+        var delays = new List<TimeSpan>();
+        var executor = new MouseMoveExecutor(mouse, delays.Add);
+
+        executor.ExecuteMove(
+            "a7a8q", BoardBounds, isWhiteView: true,
+            doubleClickQueenPromotion: true);
+
+        Assert.Equal(
+            new[]
+            {
+                "position:150,350",
+                "down",
+                "up",
+                "position:150,250",
+                "down",
+                "up",
+                "position:150,250",
+                "down",
+                "up",
+                "position:17,29"
+            },
+            mouse.Events);
+        Assert.Equal(
+            new[]
+            {
+                TimeSpan.FromMilliseconds(100),
+                TimeSpan.FromMilliseconds(50),
+                TimeSpan.FromMilliseconds(50),
+                TimeSpan.FromMilliseconds(300),
+                TimeSpan.FromMilliseconds(100),
+                TimeSpan.FromMilliseconds(50),
+                TimeSpan.FromMilliseconds(100),
+                TimeSpan.Zero,
+                TimeSpan.FromMilliseconds(50),
+                TimeSpan.FromMilliseconds(50)
+            },
+            delays);
+    }
+
+    [Theory]
+    [InlineData("a7a8r", true)]
+    [InlineData("a7a8q", false)]
+    [InlineData("e2e4", true)]
+    public void ExecuteMoveDoesNotRepeatNonQueenOrDisabledPromotionClicks(
+        string move, bool doubleClickQueenPromotion)
+    {
+        var mouse = new FakeMouseInput { Position = new Point(17, 29) };
+        mouse.Events.Clear();
+        var executor = new MouseMoveExecutor(mouse, _ => { });
+
+        executor.ExecuteMove(
+            move, BoardBounds, isWhiteView: true, doubleClickQueenPromotion);
+
+        Assert.Equal(2, mouse.Events.Count(eventName => eventName == "down"));
+    }
+
+    [Fact]
     public void ExecuteTypedBlackPerspectiveMoveClicksCorrectSquaresFromHyphenatedInput()
     {
         var mouse = new FakeMouseInput { Position = new Point(17, 29) };

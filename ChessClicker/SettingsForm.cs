@@ -20,6 +20,7 @@ namespace ChessClicker
         private readonly CheckBox _randomSkillInput;
         private readonly CheckBox _calibrateWhilePlayingInput;
         private readonly CheckBox _processPossibleLegalTurnInput;
+        private readonly CheckBox _doubleClickQueenPromotionInput;
         private readonly NumericUpDown _randomSkillIntervalInput;
         private readonly TextBox _startingPositionFenInput;
         private readonly TextBox _enginePathInput;
@@ -41,7 +42,8 @@ namespace ChessClicker
             (int)_stableBoardDurationInput.Value,
             (int)_pieceSignatureSeparationInput.Value,
             _processPossibleLegalTurnInput.Checked,
-            (int)_ambiguousMoveStableDurationInput.Value);
+            (int)_ambiguousMoveStableDurationInput.Value,
+            _doubleClickQueenPromotionInput.Checked);
 
         public SettingsForm(ChessClickerSettings settings)
         {
@@ -53,18 +55,18 @@ namespace ChessClicker
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(560, 830);
+            ClientSize = new Size(560, 870);
 
             var layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 18,
+                RowCount = 19,
                 Padding = new Padding(12)
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
-            for (int row = 0; row < 15; row++)
+            for (int row = 0; row < 16; row++)
                 layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
@@ -163,6 +165,15 @@ namespace ChessClicker
             };
             layout.Controls.Add(_processPossibleLegalTurnInput, 0, 15);
             layout.SetColumnSpan(_processPossibleLegalTurnInput, 2);
+            _doubleClickQueenPromotionInput = new CheckBox
+            {
+                Text = "Double-click queen promotion (100 ms interval)",
+                Checked = settings.DoubleClickQueenPromotion,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left
+            };
+            layout.Controls.Add(_doubleClickQueenPromotionInput, 0, 16);
+            layout.SetColumnSpan(_doubleClickQueenPromotionInput, 2);
 
             var note = new Label
             {
@@ -170,7 +181,7 @@ namespace ChessClicker
                 AutoSize = true,
                 Dock = DockStyle.Fill
             };
-            layout.Controls.Add(note, 0, 16);
+            layout.Controls.Add(note, 0, 17);
             layout.SetColumnSpan(note, 2);
 
             var buttons = new FlowLayoutPanel
@@ -182,7 +193,7 @@ namespace ChessClicker
             var cancelButton = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
             buttons.Controls.Add(saveButton);
             buttons.Controls.Add(cancelButton);
-            layout.Controls.Add(buttons, 0, 17);
+            layout.Controls.Add(buttons, 0, 18);
             layout.SetColumnSpan(buttons, 2);
 
             Controls.Add(layout);

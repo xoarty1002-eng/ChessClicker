@@ -22,9 +22,14 @@ namespace ChessClicker
             _executor = new MouseMoveExecutor(new WindowsMouseInput());
         }
 
-        public void ExecuteMoveOnScreen(string uciMove, Rectangle boardBounds, bool isWhiteView)
+        public void ExecuteMoveOnScreen(
+            string uciMove,
+            Rectangle boardBounds,
+            bool isWhiteView,
+            bool doubleClickQueenPromotion = false)
         {
-            _executor.ExecuteMove(uciMove, boardBounds, isWhiteView);
+            _executor.ExecuteMove(
+                uciMove, boardBounds, isWhiteView, doubleClickQueenPromotion);
         }
 
         private sealed class WindowsMouseInput : IMouseInput
