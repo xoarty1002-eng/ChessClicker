@@ -281,6 +281,66 @@ namespace ChessClicker
             return matchingMove;
         }
 
+        public static string? FindUniqueObservedMoveMatchingPositionWithinTolerance(
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares,
+            int maximumSquareDifferences)
+        {
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+            if (maximumSquareDifferences < 0)
+                throw new ArgumentOutOfRangeException(nameof(maximumSquareDifferences));
+
+            string positionFen = position.GenerateFen();
+            string? uniqueMove = null;
+            int uniqueError = int.MaxValue;
+            int tiedAtMinimumError = 0;
+
+            for (char fromFile = 'a'; fromFile <= 'h'; fromFile++)
+            {
+                for (char fromRank = '1'; fromRank <= '8'; fromRank++)
+                {
+                    string from = $"{fromFile}{fromRank}";
+                    char piece = position.GetPieceAt(from);
+                    if (piece == ' ') continue;
+
+                    for (char toFile = 'a'; toFile <= 'h'; toFile++)
+                    {
+                        for (char toRank = '1'; toRank <= '8'; toRank++)
+                        {
+                            if (fromFile == toFile && fromRank == toRank) continue;
+                            string candidate = from + $"{toFile}{toRank}";
+
+                            ChessBoard nextPosition = new(positionFen);
+                            if (!nextPosition.MakeMove(candidate) &&
+                                !nextPosition.MakeObservedMove(candidate))
+                                continue;
+
+                            HashSet<string> expected = GetOccupiedSquares(nextPosition);
+                            int error =
+                                expected.Count(square => !observedOccupiedSquares.Contains(square)) +
+                                observedOccupiedSquares.Count(square => !expected.Contains(square));
+                            if (error > maximumSquareDifferences)
+                                continue;
+
+                            if (error < uniqueError)
+                            {
+                                uniqueError = error;
+                                uniqueMove = candidate;
+                                tiedAtMinimumError = 1;
+                            }
+                            else if (error == uniqueError)
+                            {
+                                tiedAtMinimumError++;
+                            }
+                        }
+                    }
+                }
+            }
+
+            return tiedAtMinimumError == 1 ? uniqueMove : null;
+        }
+
         public static string? FindUniqueObservedMoveSupportedByOccupiedEndpoints(
             IEnumerable<string> candidates,
             ChessBoard position,
