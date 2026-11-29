@@ -65,30 +65,29 @@ namespace ChessClicker
             ArgumentNullException.ThrowIfNull(position);
             ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
 
-            string? matchingMove = null;
             string positionFen = position.GenerateFen();
-            HashSet<string> distinctCandidates = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string candidate in ExpandCandidatesWithReversedDirections(candidates))
-            {
-                if (candidate == null ||
-                    (candidate.Length != 4 && candidate.Length != 5) ||
-                    !distinctCandidates.Add(candidate))
-                    continue;
+            string[] candidateList = ExpandCandidatesWithReversedDirections(candidates);
+            string? matchingMove = FindUniqueCandidate(
+                candidateList,
+                candidate =>
+                {
+                    ChessBoard nextPosition = new(positionFen);
+                    return nextPosition.MakeMove(candidate) &&
+                           GetOccupiedSquares(nextPosition).SetEquals(observedOccupiedSquares);
+                },
+                out bool hasOnTurnMatch);
+            if (hasOnTurnMatch)
+                return matchingMove;
 
-                ChessBoard nextPosition = new(positionFen);
-                if (!nextPosition.MakeMove(candidate) && !nextPosition.MakeObservedMove(candidate))
-                    continue;
-
-                HashSet<string> predictedOccupiedSquares = GetOccupiedSquares(nextPosition);
-                if (!predictedOccupiedSquares.SetEquals(observedOccupiedSquares))
-                    continue;
-
-                if (matchingMove != null)
-                    return null;
-                matchingMove = candidate;
-            }
-
-            return matchingMove;
+            return FindUniqueCandidate(
+                candidateList,
+                candidate =>
+                {
+                    ChessBoard nextPosition = new(positionFen);
+                    return nextPosition.MakeObservedMove(candidate) &&
+                           GetOccupiedSquares(nextPosition).SetEquals(observedOccupiedSquares);
+                },
+                out _);
         }
 
         public static string? FindUniqueMoveSupportedByObservedOccupancy(
@@ -104,28 +103,30 @@ namespace ChessClicker
             string positionFen = position.GenerateFen();
             string[] candidateList = ExpandCandidatesWithReversedDirections(candidates);
 
-            string? matchingMove = null;
-            foreach (string candidate in candidateList)
-            {
-                ChessBoard nextPosition = new(positionFen);
-                bool legalForTurn = nextPosition.MakeMove(candidate);
-                if (!legalForTurn &&
-                    (!allowTurnMismatch || !nextPosition.MakeObservedMove(candidate)))
-                    continue;
+            string? matchingMove = FindUniqueCandidate(
+                candidateList,
+                candidate =>
+                {
+                    ChessBoard nextPosition = new(positionFen);
+                    return nextPosition.MakeMove(candidate) &&
+                           IsSupportedByObservedOccupancy(
+                               candidate, nextPosition, observedOccupiedSquares);
+                },
+                out bool hasOnTurnMatch);
+            if (hasOnTurnMatch || !allowTurnMismatch)
+                return matchingMove;
 
-                HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
-                if (!expectedOccupiedSquares.IsSubsetOf(observedOccupiedSquares) ||
-                    observedOccupiedSquares.Contains(candidate[..2]) ||
-                    !observedOccupiedSquares.Contains(candidate[2..4]))
-                    continue;
-
-                if (matchingMove != null)
-                    return null;
-
-                matchingMove = candidate;
-            }
-
-            return matchingMove;
+            return FindUniqueCandidate(
+                candidateList,
+                candidate =>
+                {
+                    ChessBoard nextPosition = new(positionFen);
+                    return !nextPosition.MakeMove(candidate) &&
+                           nextPosition.MakeObservedMove(candidate) &&
+                           IsSupportedByObservedOccupancy(
+                               candidate, nextPosition, observedOccupiedSquares);
+                },
+                out _);
         }
 
         public static string? FindUniqueLegalMoveSupportedByObservedEndpoints(
@@ -211,27 +212,29 @@ namespace ChessClicker
             ArgumentNullException.ThrowIfNull(candidates);
             ArgumentNullException.ThrowIfNull(position);
 
-            string? checkmatingMove = null;
             string positionFen = position.GenerateFen();
-            HashSet<string> distinctCandidates = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string candidate in ExpandCandidatesWithReversedDirections(candidates))
-            {
-                if (candidate == null ||
-                    (candidate.Length != 4 && candidate.Length != 5) ||
-                    !distinctCandidates.Add(candidate))
-                    continue;
+            string[] candidateList = ExpandCandidatesWithReversedDirections(candidates);
+            string? checkmatingMove = FindUniqueCandidate(
+                candidateList,
+                candidate =>
+                {
+                    ChessBoard nextPosition = new(positionFen);
+                    return nextPosition.MakeMove(candidate) && nextPosition.Checkmate;
+                },
+                out bool hasOnTurnCheckmate);
+            if (hasOnTurnCheckmate)
+                return checkmatingMove;
 
-                ChessBoard nextPosition = new(positionFen);
-                if ((!nextPosition.MakeMove(candidate) && !nextPosition.MakeObservedMove(candidate)) ||
-                    !nextPosition.Checkmate)
-                    continue;
-
-                if (checkmatingMove != null)
-                    return null;
-                checkmatingMove = candidate;
-            }
-
-            return checkmatingMove;
+            return FindUniqueCandidate(
+                candidateList,
+                candidate =>
+                {
+                    ChessBoard nextPosition = new(positionFen);
+                    return !nextPosition.MakeMove(candidate) &&
+                           nextPosition.MakeObservedMove(candidate) &&
+                           nextPosition.Checkmate;
+                },
+                out _);
         }
 
         public static string CreateCandidates(
@@ -288,6 +291,39 @@ namespace ChessClicker
             }
 
             return expanded.ToArray();
+        }
+
+        private static string? FindUniqueCandidate(
+            IEnumerable<string> candidates,
+            Predicate<string> matches,
+            out bool hasMatches)
+        {
+            string? match = null;
+            hasMatches = false;
+            foreach (string candidate in candidates)
+            {
+                if (!matches(candidate))
+                    continue;
+
+                if (hasMatches)
+                    return null;
+
+                hasMatches = true;
+                match = candidate;
+            }
+
+            return match;
+        }
+
+        private static bool IsSupportedByObservedOccupancy(
+            string move,
+            ChessBoard nextPosition,
+            IReadOnlySet<string> observedOccupiedSquares)
+        {
+            HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
+            return expectedOccupiedSquares.IsSubsetOf(observedOccupiedSquares) &&
+                   !observedOccupiedSquares.Contains(move[..2]) &&
+                   observedOccupiedSquares.Contains(move[2..4]);
         }
 
         private static IEnumerable<string> GetLegalMoves(ChessBoard position)

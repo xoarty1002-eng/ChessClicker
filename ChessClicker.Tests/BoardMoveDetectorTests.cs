@@ -228,6 +228,10 @@ public sealed class BoardMoveDetectorTests
         observedOccupiedSquares.Add("a6");
         observedOccupiedSquares.Add("h7");
 
+        Assert.True(IsLegalMove(trackedPosition, "f7f6"));
+        Assert.False(IsLegalMove(trackedPosition, "f3g1"));
+        Assert.True(IsLegalIgnoringTurn(trackedPosition, "f3g1"));
+
         string? detectedMove = BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
             ["f7f6", "f3g1"], trackedPosition, observedOccupiedSquares,
             allowTurnMismatch: true);
@@ -244,6 +248,10 @@ public sealed class BoardMoveDetectorTests
         HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
         observedOccupiedSquares.Add("a3");
         observedOccupiedSquares.Add("h3");
+
+        Assert.True(IsLegalMove(trackedPosition, "e2e4"));
+        Assert.False(IsLegalMove(trackedPosition, "g8f6"));
+        Assert.True(IsLegalIgnoringTurn(trackedPosition, "g8f6"));
 
         string? detectedMove = BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
             ["e2e4", "g8f6"], trackedPosition, observedOccupiedSquares,
@@ -318,6 +326,40 @@ public sealed class BoardMoveDetectorTests
         Assert.Equal("g1f3",
             BoardMoveDetector.FindUniqueLegalMoveForTrackedTurn(
                 ["f3g1"], trackedPosition));
+    }
+
+    [Fact]
+    public void DetectsLoggedA7A5DespiteG1HighlightArtifact()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnq1kb1r/pp2pppp/8/3pPP2/3P4/2PQ4/PP2N1PP/RNBQK2R b KQkq - 2 10");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("a7a5"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        observedOccupiedSquares.Add("g1");
+
+        Assert.Equal("a7a5",
+            BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+                ["a7a5"], trackedPosition, observedOccupiedSquares,
+                allowTurnMismatch: false));
+        Assert.Equal("a7a5",
+            BoardMoveDetector.FindUniqueLegalMoveSupportedByObservedEndpoints(
+                ["a7a5"], trackedPosition, observedOccupiedSquares));
+    }
+
+    [Fact]
+    public void IgnoresReverseOfPreviousBishopMoveWhenBlackBishopMoveMatchesBoard()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkb1r/ppp1pppp/3p4/4P3/3Pn3/3B4/PPP2PPP/RNBQK1NR b KQkq - 1 4");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("c8f5"));
+        IReadOnlySet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+
+        Assert.True(IsLegalIgnoringTurn(trackedPosition, "d3f1"));
+        Assert.Equal("c8f5",
+            BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+                ["d3f1", "c8f5"], trackedPosition, observedOccupiedSquares));
     }
 
     [Fact]

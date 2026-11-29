@@ -158,7 +158,7 @@ namespace ChessClicker
                 14);
             _processPossibleLegalTurnInput = new CheckBox
             {
-                Text = "Process a unique legal move if tracked turn is wrong",
+                Text = "Allow a unique move when it is legal only ignoring tracked turn",
                 Checked = settings.ProcessPossibleLegalTurn,
                 AutoSize = true,
                 Anchor = AnchorStyles.Left
