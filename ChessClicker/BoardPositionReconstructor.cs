@@ -34,6 +34,16 @@ namespace ChessClicker
             ChessBoard startingPosition,
             IReadOnlySet<string> observedOccupiedSquares)
         {
+            return FindSingleQuietMove(
+                startingPosition, observedOccupiedSquares,
+                maximumSquareDifferences: 0);
+        }
+
+        public static string? FindSingleQuietMove(
+            ChessBoard startingPosition,
+            IReadOnlySet<string> observedOccupiedSquares,
+            int maximumSquareDifferences)
+        {
             ArgumentNullException.ThrowIfNull(startingPosition);
             ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
 
@@ -48,8 +58,8 @@ namespace ChessClicker
                 }
             }
 
-            if (observedOccupiedSquares.Count != initialOccupiedSquares.Count)
-                return null;
+            if (maximumSquareDifferences < 0)
+                throw new ArgumentOutOfRangeException(nameof(maximumSquareDifferences));
 
             string? uniqueMove = null;
             for (char fromFile = 'a'; fromFile <= 'h'; fromFile++)
@@ -78,7 +88,10 @@ namespace ChessClicker
                                 new(initialOccupiedSquares, StringComparer.Ordinal);
                             expectedOccupiedSquares.Remove(from);
                             expectedOccupiedSquares.Add(to);
-                            if (!expectedOccupiedSquares.SetEquals(observedOccupiedSquares))
+                            int squareDifferences =
+                                expectedOccupiedSquares.Count(square => !observedOccupiedSquares.Contains(square)) +
+                                observedOccupiedSquares.Count(square => !expectedOccupiedSquares.Contains(square));
+                            if (squareDifferences > maximumSquareDifferences)
                                 continue;
 
                             if (uniqueMove != null)

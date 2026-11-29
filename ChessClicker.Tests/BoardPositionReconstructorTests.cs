@@ -41,6 +41,21 @@ public sealed class BoardPositionReconstructorTests
     }
 
     [Fact]
+    public void ReconstructsOpeningMoveWithOneOccupancyAmbiguity()
+    {
+        var startingPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+        HashSet<string> observed = GetOccupiedSquares(startingPosition);
+        observed.Remove("e2");
+        observed.Add("e4");
+        observed.Remove("h1");
+        observed.Add("h3");
+
+        Assert.Equal("e2e4",
+            BoardPositionReconstructor.FindSingleQuietMove(
+                startingPosition, observed, maximumSquareDifferences: 2));
+    }
+
+    [Fact]
     public void ReconstructsOneMoveForBlackWhenBlackIsToMove()
     {
         var startingPosition = new ChessBoard(

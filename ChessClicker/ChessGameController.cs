@@ -257,6 +257,12 @@ namespace ChessClicker
                 startingPosition, occupiedSquares);
             if (inferredMove == null)
             {
+                inferredMove = BoardPositionReconstructor.FindSingleQuietMove(
+                    startingPosition, occupiedSquares,
+                    maximumSquareDifferences: 2);
+            }
+            if (inferredMove == null)
+            {
                 HashSet<string> configuredOccupiedSquares = new(StringComparer.Ordinal);
                 for (char file = 'a'; file <= 'h'; file++)
                     for (char rank = '1'; rank <= '8'; rank++)
@@ -265,6 +271,17 @@ namespace ChessClicker
                         if (startingPosition.GetPieceAt(square) != ' ')
                             configuredOccupiedSquares.Add(square);
                     }
+
+                int standardSquareDifferences =
+                    configuredOccupiedSquares.Count(square => !occupiedSquares.Contains(square)) +
+                    occupiedSquares.Count(square => !configuredOccupiedSquares.Contains(square));
+                if (standardSquareDifferences <= 2)
+                {
+                    ResetPosition(activeStartingFen);
+                    StatusChanged?.Invoke(
+                        "[Position reconstructed] The visible board closely matches the configured starting position; minor square ambiguity was resolved.");
+                    return true;
+                }
 
                 if (!configuredOccupiedSquares.SetEquals(occupiedSquares))
                     reconstructionIssue =
