@@ -261,6 +261,22 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void ResolvesG8F6AsTheTrackedTurnLegalMove()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("g8f6"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        observedOccupiedSquares.Add("a3");
+
+        Assert.Equal("g8f6",
+            BoardMoveDetector.FindUniqueLegalObservedMoveWithinSquareTolerance(
+                ["g8f6", "g8e4", "g8e2"], trackedPosition,
+                observedOccupiedSquares, maximumSquareDifferences: 4));
+    }
+
+    [Fact]
     public void ResolvesD7D5WithAFewOccupancyArtifactSquares()
     {
         var trackedPosition = new ChessBoard(

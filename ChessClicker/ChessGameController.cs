@@ -1227,6 +1227,9 @@ namespace ChessClicker
                 string[] moveCandidates = candidates.Split('|', StringSplitOptions.RemoveEmptyEntries);
                 string? move = BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
                     moveCandidates, _board, observedOccupiedSquares);
+                move ??= BoardMoveDetector.FindUniqueLegalObservedMoveWithinSquareTolerance(
+                    moveCandidates, _board, observedOccupiedSquares,
+                    maximumSquareDifferences: 4);
                 move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingPosition(
                     _board, observedOccupiedSquares);
                 move ??= BoardMoveDetector.FindUniqueObservedMoveSupportedByOccupiedEndpoints(
@@ -1283,6 +1286,9 @@ namespace ChessClicker
 
             string? move = BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
                 moves, _board, observedOccupiedSquares);
+            move ??= BoardMoveDetector.FindUniqueLegalObservedMoveWithinSquareTolerance(
+                moves, _board, observedOccupiedSquares,
+                maximumSquareDifferences: 4);
             move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingPosition(
                 _board, observedOccupiedSquares);
             move ??= BoardMoveDetector.FindUniqueObservedMoveWithinSquareTolerance(
