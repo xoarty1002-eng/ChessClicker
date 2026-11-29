@@ -91,6 +91,10 @@ public sealed class ChessBoardObservedMoveTests
     public void AppliesEnPassantCaptureAndClearsCapturedPawn()
     {
         var board = new ChessBoard("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2");
+        string originalFen = board.GenerateFen();
+
+        Assert.True(board.ValidateMove(3, 4, 2, 3));
+        Assert.Equal(originalFen, board.GenerateFen());
 
         Assert.True(board.MakeMove("e5d6"));
 
@@ -101,9 +105,12 @@ public sealed class ChessBoardObservedMoveTests
     public void RejectsEnPassantThatWouldExposeTheKing()
     {
         var board = new ChessBoard("k3r3/8/8/3pP3/4K3/8/8/8 w - d6 0 1");
+        string originalFen = board.GenerateFen();
 
         Assert.False(board.ValidateMove(3, 4, 2, 3));
+        Assert.Equal(originalFen, board.GenerateFen());
         Assert.False(board.MakeMove("e5d6"));
+        Assert.Equal(originalFen, board.GenerateFen());
     }
 
     [Theory]

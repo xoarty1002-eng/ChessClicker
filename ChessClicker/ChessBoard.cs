@@ -208,14 +208,20 @@ namespace ChessClicker
 
             int[,] originalBoard = _boardMatrix;
             _boardMatrix = (int[,])originalBoard.Clone();
-            if (Math.Abs(piece) == 1 && fromFile != toFile &&
-                _boardMatrix[toRank, toFile] == 0 &&
-                SquareName(toRank, toFile) == _enPassantSquare)
-                _boardMatrix[toRank + (piece > 0 ? 1 : -1), toFile] = 0;
-            ApplyMoveToMatrix(fromRank, fromFile, toRank, toFile, piece);
-            bool legal = !IsKingInCheck(movingSide);
-            _boardMatrix = originalBoard;
-            return legal;
+            try
+            {
+                if (Math.Abs(piece) == 1 && fromFile != toFile &&
+                    _boardMatrix[toRank, toFile] == 0 &&
+                    SquareName(toRank, toFile) == _enPassantSquare)
+                    _boardMatrix[fromRank, toFile] = 0;
+
+                ApplyMoveToMatrix(fromRank, fromFile, toRank, toFile, piece);
+                return !IsKingInCheck(movingSide);
+            }
+            finally
+            {
+                _boardMatrix = originalBoard;
+            }
         }
 
         private bool IsPseudoLegalMove(int fromRank, int fromFile, int toRank, int toFile, int piece)

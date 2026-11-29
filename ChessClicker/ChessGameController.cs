@@ -1308,9 +1308,32 @@ namespace ChessClicker
             string[] moves = candidates.Split('|', StringSplitOptions.RemoveEmptyEntries);
             string legalForTurn = FormatMoveList(moves.Where(IsLegalMove));
             string legalIgnoringTurn = FormatMoveList(moves.Where(IsLegalMoveIgnoringTurn));
+            string turnMismatchDetails = DescribeOutOfTurnCandidates(moves);
             return $"Tracked turn: {_board.Turn}; bottom: {(isWhiteView ? "White" : "Black")}; " +
                 $"changed screen cells: {FormatDetectedSquares(detectedSquares, isWhiteView)}; " +
-                $"legal for turn: {legalForTurn}; legal ignoring turn: {legalIgnoringTurn}.";
+                $"legal for turn: {legalForTurn}; legal ignoring turn: {legalIgnoringTurn}." +
+                turnMismatchDetails;
+        }
+
+        private string DescribeOutOfTurnCandidates(IEnumerable<string> candidates)
+        {
+            string[] outOfTurnMoves = candidates
+                .Where(move => !IsLegalMove(move) && IsLegalMoveIgnoringTurn(move))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (outOfTurnMoves.Length == 0)
+                return string.Empty;
+
+            string moves = string.Join(", ", outOfTurnMoves.Select(move =>
+            {
+                char piece = _board.GetPieceAt(move[..2]);
+                string movingSide = char.IsUpper(piece) ? "White" : "Black";
+                return $"{move} ({movingSide} move)";
+            }));
+            string reason = _settings.ProcessPossibleLegalTurn
+                ? "Turn-mismatch processing is enabled, but these moves require unique occupancy support; a supported move legal for the tracked turn takes precedence."
+                : "They were rejected because turn-mismatch processing is disabled.";
+            return $" Out-of-turn candidate(s): {moves}; tracked turn is {_board.Turn}. {reason}";
         }
 
         private static string FormatDetectedSquares(
