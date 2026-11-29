@@ -1289,8 +1289,8 @@ namespace ChessClicker
             move ??= BoardMoveDetector.FindUniqueLegalObservedMoveWithinSquareTolerance(
                 moves, _board, observedOccupiedSquares,
                 maximumSquareDifferences: 4);
-            move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingPositionWithinTolerance(
-                _board, observedOccupiedSquares,
+            move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingCandidatesWithinTolerance(
+                moves, _board, observedOccupiedSquares,
                 maximumSquareDifferences: 4);
             move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingPosition(
                 _board, observedOccupiedSquares);

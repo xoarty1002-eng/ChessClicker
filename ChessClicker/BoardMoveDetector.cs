@@ -218,7 +218,8 @@ namespace ChessClicker
                     continue;
 
                 ChessBoard nextPosition = new(positionFen);
-                if (!nextPosition.MakeMove(candidate))
+                if (!nextPosition.MakeMove(candidate) &&
+                    !nextPosition.MakeObservedMove(candidate))
                     continue;
 
                 HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
@@ -281,10 +282,28 @@ namespace ChessClicker
             return matchingMove;
         }
 
-        public static string? FindUniqueObservedMoveMatchingPositionWithinTolerance(
+        public static string? FindUniqueObservedMoveMatchingCandidatesWithinTolerance(
+            IEnumerable<string> candidates,
             ChessBoard position,
             IReadOnlySet<string> observedOccupiedSquares,
             int maximumSquareDifferences)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+
+            return FindUniqueObservedMoveMatchingPositionWithinTolerance(
+                position,
+                observedOccupiedSquares,
+                maximumSquareDifferences,
+                ExpandCandidatesWithReversedDirections(candidates));
+        }
+
+        public static string? FindUniqueObservedMoveMatchingPositionWithinTolerance(
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares,
+            int maximumSquareDifferences,
+            IEnumerable<string>? candidateFilter = null)
         {
             ArgumentNullException.ThrowIfNull(position);
             ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
@@ -292,6 +311,12 @@ namespace ChessClicker
                 throw new ArgumentOutOfRangeException(nameof(maximumSquareDifferences));
 
             string positionFen = position.GenerateFen();
+            HashSet<string>? filteredCandidates = candidateFilter == null
+                ? null
+                : candidateFilter
+                    .Where(candidate => candidate != null && candidate.Length >= 4)
+                    .Select(candidate => candidate[..4].ToLowerInvariant())
+                    .ToHashSet(StringComparer.Ordinal);
             string? uniqueMove = null;
             int uniqueError = int.MaxValue;
             int tiedAtMinimumError = 0;
@@ -310,6 +335,9 @@ namespace ChessClicker
                         {
                             if (fromFile == toFile && fromRank == toRank) continue;
                             string candidate = from + $"{toFile}{toRank}";
+                            if (filteredCandidates != null &&
+                                !filteredCandidates.Contains(candidate.ToLowerInvariant()))
+                                continue;
 
                             ChessBoard nextPosition = new(positionFen);
                             if (!nextPosition.MakeMove(candidate) &&
