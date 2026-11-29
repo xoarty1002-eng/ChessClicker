@@ -7,7 +7,7 @@ namespace ChessClicker
 {
     public sealed class ChessClickerSettings
     {
-        private const int CurrentSettingsSchemaVersion = 1;
+        private const int CurrentSettingsSchemaVersion = 2;
 
         public int SettingsSchemaVersion => CurrentSettingsSchemaVersion;
         public int MoveTimeMilliseconds { get; }
@@ -43,7 +43,7 @@ namespace ChessClicker
             string enginePath = "",
             string playMode = "Solo",
             string engineSide = "Bottom",
-            int stableBoardDurationMilliseconds = 200,
+            int stableBoardDurationMilliseconds = 500,
             int minimumPieceSignatureSeparationPercent = 8,
             bool processPossibleLegalTurn = true,
             int ambiguousMoveStableDurationMilliseconds = 1500)
@@ -124,9 +124,13 @@ namespace ChessClicker
             ChessClickerSettings settings = JsonSerializer.Deserialize<ChessClickerSettings>(
                     root.GetRawText())
                 ?? throw new InvalidDataException("The settings file does not contain valid settings.");
-            return schemaVersion == 0 &&
-                   settings.StableBoardDurationMilliseconds is 100 or 500
-                ? settings.WithStableBoardDuration(200)
+            bool usesPreviousDefault =
+                (schemaVersion == 0 &&
+                 settings.StableBoardDurationMilliseconds is 100 or 200) ||
+                (schemaVersion == 1 &&
+                 settings.StableBoardDurationMilliseconds == 200);
+            return usesPreviousDefault
+                ? settings.WithStableBoardDuration(500)
                 : settings;
         }
 

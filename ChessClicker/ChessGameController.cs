@@ -181,6 +181,7 @@ namespace ChessClicker
             catch (Exception ex)
             {
                 StatusChanged?.Invoke($"[Automation Pipeline Failure] {ex.Message}");
+                ReportTroubleshooting("Automation", ex.Message);
             }
             finally
             {
@@ -501,6 +502,7 @@ namespace ChessClicker
             catch (Exception ex)
             {
                 StatusChanged?.Invoke($"[Automation Pipeline Failure] {ex.Message}");
+                ReportTroubleshooting("Automation", ex.Message);
             }
             finally
             {
@@ -612,6 +614,7 @@ namespace ChessClicker
             catch (Exception ex)
             {
                 StatusChanged?.Invoke($"[Engine Execution Failure] {ex.Message}");
+                ReportTroubleshooting("Engine execution", ex.Message);
             }
             finally
             {
@@ -739,6 +742,9 @@ namespace ChessClicker
             {
                 StatusChanged?.Invoke(
                     $"[Move blocked] The board did not stay stable for the configured duration within {BoardStabilityTimeout.TotalSeconds + _settings.StableBoardDurationMilliseconds / 1000.0:0.#} seconds. No move was sent.");
+                ReportTroubleshooting(
+                    "Move verification",
+                    "The board did not stabilize, so no move was sent.");
                 return;
             }
 
@@ -761,6 +767,9 @@ namespace ChessClicker
                     StatusChanged?.Invoke(
                         $"[Move blocked] The visible board does not match the tracked position, so {move} was not sent. " +
                         "Reset the board or load its current FEN before continuing.");
+                    ReportTroubleshooting(
+                        "Move verification",
+                        $"The visible board did not match the tracked position before sending {move}.");
                     return;
                 }
 
@@ -783,6 +792,9 @@ namespace ChessClicker
                 _moveConfirmation.Cancel();
                 StatusChanged?.Invoke(
                     $"[Move blocked] Could not verify piece occupancy before clicking {move}; no clicks were sent.");
+                ReportTroubleshooting(
+                    "Move verification",
+                    $"Piece occupancy could not be verified before sending {move}.");
                 return;
             }
 
@@ -791,6 +803,9 @@ namespace ChessClicker
                 _moveConfirmation.Cancel();
                 StatusChanged?.Invoke(
                     $"[Move blocked] Source square {move[..2]} does not appear occupied on the visible board; no clicks were sent.");
+                ReportTroubleshooting(
+                    "Move verification",
+                    $"The source square {move[..2]} did not appear occupied before sending {move}.");
                 return;
             }
 
@@ -802,6 +817,9 @@ namespace ChessClicker
                 _moveConfirmation.Cancel();
                 StatusChanged?.Invoke(
                     $"[Move blocked] {move} is no longer legal for {_board.Turn} to move; no clicks were sent.");
+                ReportTroubleshooting(
+                    "Move verification",
+                    $"The engine move {move} was no longer legal for {_board.Turn} to move.");
                 return;
             }
 
@@ -976,6 +994,10 @@ namespace ChessClicker
                 $"{(changedSquareList.Length == 0 ? "none" : changedSquareList)}. " +
                 $"{timeoutDetectionSummary} Verify the crop and click targets in the log. " +
                 $"The tracked position ({_board.Turn} to move) was not advanced.");
+            StatusChanged?.Invoke(GameTroubleshooter.DiagnoseUnconfirmedMove(
+                move,
+                changedSquares.Count > 0,
+                !string.IsNullOrEmpty(finalCandidates)));
         }
 
         private async Task<bool> WaitForStableBoardAsync(
@@ -1022,6 +1044,12 @@ namespace ChessClicker
         private bool ShouldEngineMove(bool isWhiteView)
             => ChessSideSelection.ShouldEngineMove(
                 _settings.PlayMode, _settings.EngineSide, isWhiteView, _board.Turn);
+
+        private void ReportTroubleshooting(string operation, string error)
+        {
+            StatusChanged?.Invoke(
+                GameTroubleshooter.DiagnoseUnexpectedStop(operation, error));
+        }
 
         private bool ConfirmEngineMove(
             Bitmap boardImage,
