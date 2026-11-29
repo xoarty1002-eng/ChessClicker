@@ -212,7 +212,11 @@ namespace ChessClicker
 
                 string from = candidate[..2];
                 string to = candidate[2..4];
-                if (position.GetPieceAt(from) == ' ' || from == to ||
+                char candidatePiece = position.GetPieceAt(from);
+                bool candidateBelongsToSideToMove =
+                    candidatePiece != ' ' &&
+                    char.IsUpper(candidatePiece) == string.Equals(position.Turn, "white", StringComparison.Ordinal);
+                if (!candidateBelongsToSideToMove || from == to ||
                     observedOccupiedSquares.Contains(from) ||
                     !observedOccupiedSquares.Contains(to))
                     continue;
@@ -259,7 +263,11 @@ namespace ChessClicker
 
                 string from = candidate[..2];
                 string to = candidate[2..4];
-                if (position.GetPieceAt(from) == ' ' || from == to)
+                char candidatePiece = position.GetPieceAt(from);
+                bool candidateBelongsToSideToMove =
+                    candidatePiece != ' ' &&
+                    char.IsUpper(candidatePiece) == string.Equals(position.Turn, "white", StringComparison.Ordinal);
+                if (!candidateBelongsToSideToMove || from == to)
                     continue;
 
                 ChessBoard nextPosition = new(positionFen);
@@ -327,7 +335,10 @@ namespace ChessClicker
                 {
                     string from = $"{fromFile}{fromRank}";
                     char piece = position.GetPieceAt(from);
-                    if (piece == ' ') continue;
+                    bool pieceBelongsToSideToMove =
+                        piece != ' ' &&
+                        char.IsUpper(piece) == string.Equals(position.Turn, "white", StringComparison.Ordinal);
+                    if (!pieceBelongsToSideToMove) continue;
 
                     for (char toFile = 'a'; toFile <= 'h'; toFile++)
                     {

@@ -309,6 +309,20 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void RejectsWhiteKnightMoveWhenBlackIsTrackedToMove()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 0 2");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeObservedMove("f3e5"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+
+        Assert.Null(BoardMoveDetector.FindUniqueObservedMoveMatchingCandidatesWithinTolerance(
+            ["f3e5", "f3e5"], trackedPosition,
+            observedOccupiedSquares, maximumSquareDifferences: 4));
+    }
+
+    [Fact]
     public void RejectsCandidateWhenItsSourceStillAppearsOccupied()
     {
         var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
