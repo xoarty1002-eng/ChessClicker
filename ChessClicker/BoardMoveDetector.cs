@@ -74,6 +74,38 @@ namespace ChessClicker
                 candidates, position, observedOccupiedSquares);
         }
 
+        public static IReadOnlyList<string>? FindUniqueTwoPlySequenceMatchingPosition(
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares)
+        {
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+
+            string startingFen = position.GenerateFen();
+            List<string>? matchingSequence = null;
+            foreach (string firstMove in GetLegalMoves(position))
+            {
+                ChessBoard afterFirstMove = new(startingFen);
+                if (!afterFirstMove.MakeMove(firstMove))
+                    continue;
+
+                foreach (string secondMove in GetLegalMoves(afterFirstMove))
+                {
+                    ChessBoard afterSecondMove = new(afterFirstMove.GenerateFen());
+                    if (!afterSecondMove.MakeMove(secondMove) ||
+                        !GetOccupiedSquares(afterSecondMove).SetEquals(observedOccupiedSquares))
+                        continue;
+
+                    if (matchingSequence != null)
+                        return null;
+
+                    matchingSequence = [firstMove, secondMove];
+                }
+            }
+
+            return matchingSequence;
+        }
+
         public static string? FindUniqueCheckmatingMove(
             IEnumerable<string> candidates,
             ChessBoard position)
@@ -136,6 +168,43 @@ namespace ChessClicker
             }
 
             return string.Join('|', candidates);
+        }
+
+        private static IEnumerable<string> GetLegalMoves(ChessBoard position)
+        {
+            for (int fromRank = 0; fromRank < 8; fromRank++)
+            {
+                for (int fromFile = 0; fromFile < 8; fromFile++)
+                {
+                    if (position.GetPieceAt(
+                            $"{(char)('a' + fromFile)}{8 - fromRank}") == ' ')
+                        continue;
+
+                    for (int toRank = 0; toRank < 8; toRank++)
+                    {
+                        for (int toFile = 0; toFile < 8; toFile++)
+                        {
+                            if (!position.ValidateMove(fromRank, fromFile, toRank, toFile))
+                                continue;
+
+                            string move =
+                                $"{(char)('a' + fromFile)}{8 - fromRank}" +
+                                $"{(char)('a' + toFile)}{8 - toRank}";
+                            char piece = position.GetPieceAt(move[..2]);
+                            bool promotes = char.ToUpperInvariant(piece) == 'P' &&
+                                            move[3] is '1' or '8';
+                            if (!promotes)
+                            {
+                                yield return move;
+                                continue;
+                            }
+
+                            foreach (char promotion in new[] { 'q', 'r', 'b', 'n' })
+                                yield return move + promotion;
+                        }
+                    }
+                }
+            }
         }
 
         private static HashSet<string> GetOccupiedSquares(ChessBoard position)

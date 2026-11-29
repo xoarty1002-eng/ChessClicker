@@ -111,6 +111,31 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void RecoversTheEngineMoveAndOpponentReplyInsteadOfGuessingOneLegalMove()
+    {
+        var trackedPosition = new ChessBoard(
+            "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("f1b5"));
+        Assert.True(displayedPosition.MakeMove("a7a6"));
+        string[] noisyCandidates = ["f1a6"];
+
+        Assert.Equal("f1a6", BoardMoveDetector.FindUniqueLegalMove(
+            noisyCandidates, move => IsLegalMove(trackedPosition, move)));
+        Assert.Null(BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+            noisyCandidates, trackedPosition, GetOccupiedSquares(displayedPosition)));
+
+        IReadOnlyList<string>? recoveredSequence =
+            BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPosition(
+                trackedPosition, GetOccupiedSquares(displayedPosition));
+
+        Assert.Equal(new[] { "f1b5", "a7a6" }, recoveredSequence);
+        Assert.True(trackedPosition.MakeMove(recoveredSequence![0]));
+        Assert.True(trackedPosition.MakeMove(recoveredSequence[1]));
+        Assert.Equal("white", trackedPosition.Turn);
+    }
+
+    [Fact]
     public void DoesNotGuessWhenNoCandidateMatchesTheObservedOccupancy()
     {
         var position = new ChessBoard(ChessBoard.StandardStartingFen);
