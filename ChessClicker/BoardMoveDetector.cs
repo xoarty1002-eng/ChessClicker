@@ -43,6 +43,23 @@ namespace ChessClicker
                 : null;
         }
 
+        public static bool IsSourceSquareOccupied(
+            string move,
+            ChessBoard position,
+            IReadOnlySet<string>? observedOccupiedSquares,
+            bool trustTrackedPosition)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(move);
+            ArgumentNullException.ThrowIfNull(position);
+            if (move.Length < 4)
+                return false;
+
+            string sourceSquare = move[..2];
+            return observedOccupiedSquares != null
+                ? observedOccupiedSquares.Contains(sourceSquare)
+                : trustTrackedPosition && position.GetPieceAt(sourceSquare) != ' ';
+        }
+
         public static string? FindUniqueMoveMatchingOccupiedSquares(
             IEnumerable<string> candidates,
             ChessBoard position,

@@ -29,6 +29,11 @@ namespace ChessClicker
         private static readonly TimeSpan IdlePositionAuditInterval = TimeSpan.FromMinutes(1);
         private int _engineTurnCount;
 
+        public ChessGameController()
+        {
+            _clicker.Log = message => StatusChanged?.Invoke(message);
+        }
+
         public event Action<string>? StatusChanged;
         public event Action<string>? BoardChanged;
         public event Action? GameEnded;
@@ -797,8 +802,10 @@ namespace ChessClicker
 
             _synchronizedBoardBrightness = baselineBrightness;
             _scanner.ResetStateTracking(baseline);
-            if (!PieceAppearanceImageSampler.TryExtractOccupiedSquares(
-                    baseline, _board, isWhiteView, out IReadOnlySet<string> observedOccupiedSquares))
+            bool occupancyDetected = PieceAppearanceImageSampler.TryExtractOccupiedSquares(
+                baseline, _board, isWhiteView,
+                out IReadOnlySet<string> observedOccupiedSquares);
+            if (!occupancyDetected && !unchangedSinceSynchronizedPosition)
             {
                 _moveConfirmation.Cancel();
                 StatusChanged?.Invoke(
@@ -809,7 +816,11 @@ namespace ChessClicker
                 return;
             }
 
-            if (!observedOccupiedSquares.Contains(move[..2]))
+            if (!BoardMoveDetector.IsSourceSquareOccupied(
+                    move,
+                    _board,
+                    occupancyDetected ? observedOccupiedSquares : null,
+                    trustTrackedPosition: !occupancyDetected && unchangedSinceSynchronizedPosition))
             {
                 _moveConfirmation.Cancel();
                 StatusChanged?.Invoke(
@@ -818,6 +829,12 @@ namespace ChessClicker
                     "Move verification",
                     $"The source square {move[..2]} did not appear occupied before sending {move}.");
                 return;
+            }
+
+            if (!occupancyDetected)
+            {
+                StatusChanged?.Invoke(
+                    $"[Board verification] Occupancy sampling was inconclusive, but the unchanged synchronized baseline confirms {move[..2]} is occupied.");
             }
 
             _moveConfirmation.Expect(move);

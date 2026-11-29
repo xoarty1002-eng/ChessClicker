@@ -103,6 +103,31 @@ public sealed class MouseMoveExecutorTests
     }
 
     [Fact]
+    public void ExecuteMoveLogsEachSquareAtTheClickBoundary()
+    {
+        var mouse = new FakeMouseInput { Position = new Point(17, 29) };
+        var messages = new List<string>();
+        var executor = new MouseMoveExecutor(mouse, _ => { })
+        {
+            Log = messages.Add
+        };
+
+        executor.ExecuteMove("e2e4", BoardBounds, isWhiteView: true);
+
+        Assert.Equal(
+            new[]
+            {
+                "[Desktop clicker] Clicking e2 at (550,850).",
+                "[Desktop clicker] Left-button down accepted on e2.",
+                "[Desktop clicker] Left-button up accepted on e2.",
+                "[Desktop clicker] Clicking e4 at (550,650).",
+                "[Desktop clicker] Left-button down accepted on e4.",
+                "[Desktop clicker] Left-button up accepted on e4."
+            },
+            messages);
+    }
+
+    [Fact]
     public void ExecuteTypedBlackPerspectiveMoveClicksCorrectSquaresFromHyphenatedInput()
     {
         var mouse = new FakeMouseInput { Position = new Point(17, 29) };

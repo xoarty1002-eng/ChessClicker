@@ -96,6 +96,19 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void UsesTrackedSourceOccupancyWhenSamplingFailsOnAnUnchangedVerifiedBoard()
+    {
+        var position = new ChessBoard(ChessBoard.StandardStartingFen);
+
+        Assert.True(BoardMoveDetector.IsSourceSquareOccupied(
+            "e2e4", position, observedOccupiedSquares: null, trustTrackedPosition: true));
+        Assert.False(BoardMoveDetector.IsSourceSquareOccupied(
+            "e2e4", position, observedOccupiedSquares: null, trustTrackedPosition: false));
+        Assert.False(BoardMoveDetector.IsSourceSquareOccupied(
+            "e4e5", position, observedOccupiedSquares: null, trustTrackedPosition: true));
+    }
+
+    [Fact]
     public void ConfirmsBlackE7E6FromBoardOccupancyAndAdvancesToWhiteTurn()
     {
         var trackedPosition = new ChessBoard(

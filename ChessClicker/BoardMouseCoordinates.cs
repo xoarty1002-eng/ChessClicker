@@ -109,6 +109,8 @@ namespace ChessClicker
         private readonly IMouseInput _mouseInput;
         private readonly Action<TimeSpan> _delay;
 
+        public Action<string>? Log { get; set; }
+
         public MouseMoveExecutor(IMouseInput mouseInput)
             : this(mouseInput, delay => Thread.Sleep(delay))
         {
@@ -132,9 +134,9 @@ namespace ChessClicker
 
             try
             {
-                ClickSquare(from, TimeSpan.FromMilliseconds(100));
+                ClickSquare(fromSquare, from, TimeSpan.FromMilliseconds(100));
                 _delay(TimeSpan.FromMilliseconds(300));
-                ClickSquare(to, TimeSpan.FromMilliseconds(100));
+                ClickSquare(toSquare, to, TimeSpan.FromMilliseconds(100));
             }
             finally
             {
@@ -142,11 +144,14 @@ namespace ChessClicker
             }
         }
 
-        private void ClickSquare(Point square, TimeSpan beforeClickDelay)
+        private void ClickSquare(string squareName, Point square, TimeSpan beforeClickDelay)
         {
             _mouseInput.Position = square;
             _delay(beforeClickDelay);
+            Log?.Invoke(
+                $"[Desktop clicker] Clicking {squareName} at ({square.X},{square.Y}).");
             _mouseInput.LeftButtonDown();
+            Log?.Invoke($"[Desktop clicker] Left-button down accepted on {squareName}.");
             try
             {
                 _delay(TimeSpan.FromMilliseconds(50));
@@ -154,6 +159,7 @@ namespace ChessClicker
             finally
             {
                 _mouseInput.LeftButtonUp();
+                Log?.Invoke($"[Desktop clicker] Left-button up accepted on {squareName}.");
             }
             _delay(TimeSpan.FromMilliseconds(50));
         }

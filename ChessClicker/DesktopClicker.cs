@@ -9,7 +9,18 @@ namespace ChessClicker
 {
     internal sealed class DesktopClicker
     {
-        private readonly MouseMoveExecutor _executor = new(new WindowsMouseInput());
+        private readonly MouseMoveExecutor _executor;
+
+        public Action<string>? Log
+        {
+            get => _executor.Log;
+            set => _executor.Log = value;
+        }
+
+        public DesktopClicker()
+        {
+            _executor = new MouseMoveExecutor(new WindowsMouseInput());
+        }
 
         public void ExecuteMoveOnScreen(string uciMove, Rectangle boardBounds, bool isWhiteView)
         {
