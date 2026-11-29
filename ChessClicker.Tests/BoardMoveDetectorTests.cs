@@ -255,6 +255,28 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void AcceptsUniqueLegalMoveWhenLastTurnHighlightMakesItsSourceLookOccupied()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppp1pp1/4p3/7p/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 1 3");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("c7c5"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        observedOccupiedSquares.Add("c7");
+        observedOccupiedSquares.Add("h7");
+
+        string? detectedMove = BoardMoveDetector.FindUniqueLegalMove(
+            ["c7c5", "f3g1"],
+            candidate =>
+            {
+                ChessBoard nextPosition = new(trackedPosition.GenerateFen());
+                return nextPosition.MakeMove(candidate);
+            });
+
+        Assert.Equal("c7c5", detectedMove);
+    }
+
+    [Fact]
     public void ProcessesWhiteMoveLegalOnlyWhenIgnoringTrackedTurnDespiteOneArtifact()
     {
         var trackedPosition = new ChessBoard(

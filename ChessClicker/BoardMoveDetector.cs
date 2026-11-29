@@ -85,15 +85,15 @@ namespace ChessClicker
             ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
 
             string positionFen = position.GenerateFen();
-            string? matchingMove = null;
-            HashSet<string> distinctCandidates = new(StringComparer.OrdinalIgnoreCase);
-            foreach (string candidate in candidates)
-            {
-                if (candidate == null ||
-                    (candidate.Length != 4 && candidate.Length != 5) ||
-                    !distinctCandidates.Add(candidate))
-                    continue;
+            string[] candidateList = candidates
+                .Where(candidate => candidate != null &&
+                                   (candidate.Length == 4 || candidate.Length == 5))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
 
+            string? matchingMove = null;
+            foreach (string candidate in candidateList)
+            {
                 ChessBoard nextPosition = new(positionFen);
                 bool legalForTurn = nextPosition.MakeMove(candidate);
                 if (!legalForTurn &&
