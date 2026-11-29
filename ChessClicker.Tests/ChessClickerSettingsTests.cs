@@ -15,6 +15,55 @@ public sealed class ChessClickerSettingsTests
     }
 
     [Theory]
+    [InlineData(100)]
+    [InlineData(500)]
+    public void MigratesPreviousDefaultStableBoardDurationsToTwoHundredMilliseconds(
+        int previousDefault)
+    {
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "settings.json");
+
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path,
+                $$"""{"MoveTimeMilliseconds":1000,"StockfishSkillLevel":20,"StableBoardDurationMilliseconds":{{previousDefault}}}""");
+
+            ChessClickerSettings loaded = ChessClickerSettings.LoadFromFile(path);
+
+            Assert.Equal(200, loaded.StableBoardDurationMilliseconds);
+        }
+        finally
+        {
+            string? directory = Path.GetDirectoryName(path);
+            if (directory != null && Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void PreservesVersionedCustomStableBoardDuration()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "settings.json");
+        var expected = new ChessClickerSettings(
+            1000, 20, stableBoardDurationMilliseconds: 500);
+
+        try
+        {
+            expected.SaveToFile(path);
+
+            ChessClickerSettings loaded = ChessClickerSettings.LoadFromFile(path);
+
+            Assert.Equal(500, loaded.StableBoardDurationMilliseconds);
+        }
+        finally
+        {
+            string? directory = Path.GetDirectoryName(path);
+            if (directory != null && Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
     [InlineData(100, -1)]
     [InlineData(100, 21)]
     public void RejectsStockfishSkillOutsideSupportedRange(int moveTime, int skillLevel)
@@ -28,7 +77,7 @@ public sealed class ChessClickerSettingsTests
         Assert.Equal(1000, ChessClickerSettings.Default.MoveTimeMilliseconds);
         Assert.Equal(20, ChessClickerSettings.Default.StockfishSkillLevel);
         Assert.Equal(10, ChessClickerSettings.Default.FramesPerSecond);
-        Assert.Equal(30, ChessClickerSettings.Default.RecommendedFramesPerSecond);
+        Assert.Equal(25, ChessClickerSettings.Default.RecommendedFramesPerSecond);
         Assert.Equal(18, ChessClickerSettings.Default.BrightnessThreshold);
         Assert.Equal("Green", ChessClickerSettings.Default.BoardTheme);
         Assert.False(ChessClickerSettings.Default.RandomizeStockfishSkill);
@@ -39,7 +88,7 @@ public sealed class ChessClickerSettingsTests
         Assert.Equal("", ChessClickerSettings.Default.EnginePath);
         Assert.Equal("Solo", ChessClickerSettings.Default.PlayMode);
         Assert.Equal("Bottom", ChessClickerSettings.Default.EngineSide);
-        Assert.Equal(100, ChessClickerSettings.Default.StableBoardDurationMilliseconds);
+        Assert.Equal(200, ChessClickerSettings.Default.StableBoardDurationMilliseconds);
         Assert.Equal(8, ChessClickerSettings.Default.MinimumPieceSignatureSeparationPercent);
         Assert.True(ChessClickerSettings.Default.ProcessPossibleLegalTurn);
         Assert.Equal(1500, ChessClickerSettings.Default.AmbiguousMoveStableDurationMilliseconds);
@@ -142,7 +191,7 @@ public sealed class ChessClickerSettingsTests
             Assert.False(loaded.CalibrateWhilePlaying);
             Assert.Equal("Solo", loaded.PlayMode);
             Assert.Equal("Bottom", loaded.EngineSide);
-            Assert.Equal(100, loaded.StableBoardDurationMilliseconds);
+            Assert.Equal(200, loaded.StableBoardDurationMilliseconds);
             Assert.Equal(10, loaded.FramesPerSecond);
             Assert.Equal(8, loaded.MinimumPieceSignatureSeparationPercent);
             Assert.True(loaded.ProcessPossibleLegalTurn);

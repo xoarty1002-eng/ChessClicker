@@ -37,6 +37,16 @@ public sealed class ChessBoardObservedMoveTests
         Assert.False(board.ValidateMove(3, 4, 2, 2));
     }
 
+    [Fact]
+    public void RejectsMovingTheBishopFromF8WhenItIsAlreadyOnB4()
+    {
+        var board = new ChessBoard("4k3/8/8/8/1b6/8/8/4K3 b - - 0 1");
+
+        Assert.Equal('b', board.GetPieceAt("b4"));
+        Assert.Equal(' ', board.GetPieceAt("f8"));
+        Assert.False(board.ValidateMove(0, 5, 1, 4));
+    }
+
     [Theory]
     [InlineData("8/8/8/8/8/8/8/8 x")]
     [InlineData("8/8/8/8/8/8/8/7X w")]

@@ -91,11 +91,11 @@ public sealed class MouseMoveExecutorTests
         Assert.Equal(
             new[]
             {
-                TimeSpan.FromMilliseconds(80),
+                TimeSpan.FromMilliseconds(100),
                 TimeSpan.FromMilliseconds(50),
                 TimeSpan.FromMilliseconds(50),
                 TimeSpan.FromMilliseconds(300),
-                TimeSpan.FromMilliseconds(80),
+                TimeSpan.FromMilliseconds(100),
                 TimeSpan.FromMilliseconds(50),
                 TimeSpan.FromMilliseconds(50)
             },

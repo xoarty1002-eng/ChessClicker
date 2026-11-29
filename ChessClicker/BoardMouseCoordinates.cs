@@ -132,9 +132,9 @@ namespace ChessClicker
 
             try
             {
-                ClickSquare(from, TimeSpan.FromMilliseconds(80));
+                ClickSquare(from, TimeSpan.FromMilliseconds(100));
                 _delay(TimeSpan.FromMilliseconds(300));
-                ClickSquare(to, TimeSpan.FromMilliseconds(80));
+                ClickSquare(to, TimeSpan.FromMilliseconds(100));
             }
             finally
             {
@@ -142,10 +142,10 @@ namespace ChessClicker
             }
         }
 
-        private void ClickSquare(Point square, TimeSpan cursorDelay)
+        private void ClickSquare(Point square, TimeSpan beforeClickDelay)
         {
             _mouseInput.Position = square;
-            _delay(cursorDelay);
+            _delay(beforeClickDelay);
             _mouseInput.LeftButtonDown();
             try
             {

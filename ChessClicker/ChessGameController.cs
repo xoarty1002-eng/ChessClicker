@@ -749,6 +749,23 @@ namespace ChessClicker
 
             _synchronizedBoardBrightness = baselineBrightness;
             _scanner.ResetStateTracking(baseline);
+            if (!PieceAppearanceImageSampler.TryExtractOccupiedSquares(
+                    baseline, _board, isWhiteView, out IReadOnlySet<string> observedOccupiedSquares))
+            {
+                _moveConfirmation.Cancel();
+                StatusChanged?.Invoke(
+                    $"[Move blocked] Could not verify piece occupancy before clicking {move}; no clicks were sent.");
+                return;
+            }
+
+            if (!observedOccupiedSquares.Contains(move[..2]))
+            {
+                _moveConfirmation.Cancel();
+                StatusChanged?.Invoke(
+                    $"[Move blocked] Source square {move[..2]} does not appear occupied on the visible board; no clicks were sent.");
+                return;
+            }
+
             _moveConfirmation.Expect(move);
             if (!_board.ValidateMove(
                     8 - (move[1] - '0'), move[0] - 'a',
@@ -760,6 +777,8 @@ namespace ChessClicker
                 return;
             }
 
+            StatusChanged?.Invoke(
+                $"[Move validation] {move} is legal for {_board.Turn} to move; source {move[..2]} is occupied.");
             Point fromPoint = BoardMouseCoordinates.SquareCenter(move[..2], bounds, isWhiteView);
             Point toPoint = BoardMouseCoordinates.SquareCenter(move.Substring(2, 2), bounds, isWhiteView);
             if (!string.Equals(

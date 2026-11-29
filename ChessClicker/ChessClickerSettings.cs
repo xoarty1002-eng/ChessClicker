@@ -7,6 +7,9 @@ namespace ChessClicker
 {
     public sealed class ChessClickerSettings
     {
+        private const int CurrentSettingsSchemaVersion = 1;
+
+        public int SettingsSchemaVersion => CurrentSettingsSchemaVersion;
         public int MoveTimeMilliseconds { get; }
         public int StockfishSkillLevel { get; }
         public int FramesPerSecond { get; }
@@ -40,7 +43,7 @@ namespace ChessClicker
             string enginePath = "",
             string playMode = "Solo",
             string engineSide = "Bottom",
-            int stableBoardDurationMilliseconds = 100,
+            int stableBoardDurationMilliseconds = 200,
             int minimumPieceSignatureSeparationPercent = 8,
             bool processPossibleLegalTurn = true,
             int ambiguousMoveStableDurationMilliseconds = 1500)
@@ -109,9 +112,43 @@ namespace ChessClicker
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
             using FileStream stream = File.OpenRead(path);
-            return JsonSerializer.Deserialize<ChessClickerSettings>(stream)
+            using JsonDocument document = JsonDocument.Parse(stream);
+            JsonElement root = document.RootElement;
+            int schemaVersion = root.TryGetProperty(
+                    nameof(SettingsSchemaVersion), out JsonElement versionElement)
+                ? versionElement.GetInt32()
+                : 0;
+            if (schemaVersion > CurrentSettingsSchemaVersion)
+                throw new InvalidDataException("The settings file was created by a newer application version.");
+
+            ChessClickerSettings settings = JsonSerializer.Deserialize<ChessClickerSettings>(
+                    root.GetRawText())
                 ?? throw new InvalidDataException("The settings file does not contain valid settings.");
+            return schemaVersion == 0 &&
+                   settings.StableBoardDurationMilliseconds is 100 or 500
+                ? settings.WithStableBoardDuration(200)
+                : settings;
         }
+
+        private ChessClickerSettings WithStableBoardDuration(int stableBoardDurationMilliseconds) =>
+            new(
+                MoveTimeMilliseconds,
+                StockfishSkillLevel,
+                FramesPerSecond,
+                BrightnessThreshold,
+                BoardTheme,
+                RandomizeStockfishSkill,
+                RandomSkillIntervalTurns,
+                CalibrateWhilePlaying,
+                PreviewSmoothingPercent,
+                StartingPositionFen,
+                EnginePath,
+                PlayMode,
+                EngineSide,
+                stableBoardDurationMilliseconds,
+                MinimumPieceSignatureSeparationPercent,
+                ProcessPossibleLegalTurn,
+                AmbiguousMoveStableDurationMilliseconds);
 
         public void SaveToFile(string path)
         {
