@@ -400,7 +400,10 @@ namespace ChessClicker
                     detectedSquares, candidates, isWhiteView);
                 StatusChanged?.Invoke($"[Board detection] {detectionSummary}");
 
-                if (BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView))
+                if (BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView) &&
+                    !HasUniqueMoveCandidate(candidates) &&
+                    !HasUniqueMoveSupportedByObservedOccupancy(
+                        candidates, boardImage, isWhiteView))
                 {
                     _scanner.ResetStateTracking(boardImage);
                     StatusChanged?.Invoke(
@@ -924,7 +927,10 @@ namespace ChessClicker
                     detectedSquares, candidates, isWhiteView);
                 StatusChanged?.Invoke($"[Board detection] {detectionSummary}");
 
-                if (BoardImageStillMatchesTrackedPosition(currentBoard, isWhiteView))
+                if (BoardImageStillMatchesTrackedPosition(currentBoard, isWhiteView) &&
+                    !HasUniqueMoveCandidate(candidates) &&
+                    !HasUniqueMoveSupportedByObservedOccupancy(
+                        candidates, currentBoard, isWhiteView))
                 {
                     _scanner.ResetStateTracking(currentBoard);
                     continue;
@@ -1151,16 +1157,20 @@ namespace ChessClicker
                 return null;
             }
 
-            if (!PieceAppearanceImageSampler.TryExtractOccupiedSquares(
-                    boardImage, _board, isWhiteView, out IReadOnlySet<string> observedOccupiedSquares))
-                return null;
+            if (PieceAppearanceImageSampler.TryExtractOccupiedSquares(
+                    boardImage, _board, isWhiteView,
+                    out IReadOnlySet<string> observedOccupiedSquares))
+            {
+                move = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+                    moves, _board, observedOccupiedSquares);
+                move ??= BoardMoveDetector.FindUniqueMoveMatchingPosition(
+                    _board, observedOccupiedSquares);
+                move ??= BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+                    moves, _board, observedOccupiedSquares, _settings.ProcessPossibleLegalTurn);
+            }
 
-            move = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
-                moves, _board, observedOccupiedSquares);
-            move ??= BoardMoveDetector.FindUniqueMoveMatchingPosition(
-                _board, observedOccupiedSquares);
-            move ??= BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
-                moves, _board, observedOccupiedSquares, _settings.ProcessPossibleLegalTurn);
+            move ??= BoardMoveDetector.FindUniqueMoveForTurn(
+                moves, _board, _settings.ProcessPossibleLegalTurn);
             if (move == null)
                 return null;
 
@@ -1181,6 +1191,12 @@ namespace ChessClicker
             RememberSynchronizedBoard(boardImage);
             return move;
         }
+
+        private bool HasUniqueMoveCandidate(string candidates) =>
+            BoardMoveDetector.FindUniqueMoveForTurn(
+                candidates.Split('|', StringSplitOptions.RemoveEmptyEntries),
+                _board,
+                _settings.ProcessPossibleLegalTurn) != null;
 
         private async Task<bool> AuditPositionAfterInactivityAsync(
             Rectangle bounds,
@@ -1324,6 +1340,23 @@ namespace ChessClicker
             }
 
             return trackedSquares.SetEquals(observedSquares);
+        }
+
+        private bool HasUniqueMoveSupportedByObservedOccupancy(
+            string candidates,
+            Bitmap boardImage,
+            bool isWhiteView)
+        {
+            if (!PieceAppearanceImageSampler.TryExtractOccupiedSquares(
+                    boardImage, _board, isWhiteView,
+                    out IReadOnlySet<string> observedOccupiedSquares))
+                return false;
+
+            return BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+                candidates.Split('|', StringSplitOptions.RemoveEmptyEntries),
+                _board,
+                observedOccupiedSquares,
+                _settings.ProcessPossibleLegalTurn) != null;
         }
 
         private bool IsLegalMove(string move)

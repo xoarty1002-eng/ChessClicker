@@ -184,6 +184,35 @@ public sealed class BoardMoveDetectorTests
         Assert.Equal("black", trackedPosition.Turn);
     }
 
+    [Theory]
+    [InlineData(ChessBoard.StandardStartingFen, "e2e4", false, "e2e4")]
+    [InlineData("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", "b8c6", false, "b8c6")]
+    [InlineData("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", "e2e4", true, "e2e4")]
+    [InlineData("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1", "e2e4", false, null)]
+    public void RecognizesUniqueMoveCandidatesForEitherSide(
+        string fen,
+        string candidates,
+        bool allowTurnMismatch,
+        string? expectedMove)
+    {
+        var position = new ChessBoard(fen);
+
+        string? move = BoardMoveDetector.FindUniqueMoveForTurn(
+            candidates.Split('|'), position, allowTurnMismatch);
+
+        Assert.Equal(expectedMove, move);
+    }
+
+    [Fact]
+    public void DoesNotSelectAmongMultipleLegalMovesWhenOccupancyIsNoisy()
+    {
+        var position = new ChessBoard(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
+
+        Assert.Null(BoardMoveDetector.FindUniqueMoveForTurn(
+            ["b8c6", "e7e6"], position, allowTurnMismatch: true));
+    }
+
     [Fact]
     public void DoesNotTreatTheDisplayedPositionTwoMovesAheadAsOneMissedMove()
     {

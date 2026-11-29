@@ -12,13 +12,35 @@ namespace ChessClicker
             ArgumentNullException.ThrowIfNull(isLegalMove);
 
             string[] legalMoves = candidates
-                .Where(candidate => candidate != null && candidate.Length == 4)
+                .Where(candidate => candidate != null &&
+                                   (candidate.Length == 4 || candidate.Length == 5))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Where(candidate => isLegalMove(candidate))
                 .Take(2)
                 .ToArray();
 
             return legalMoves.Length == 1 ? legalMoves[0] : null;
+        }
+
+        public static string? FindUniqueMoveForTurn(
+            IEnumerable<string> candidates,
+            ChessBoard position,
+            bool allowTurnMismatch)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+
+            string[] candidateMoves = candidates.ToArray();
+            string? move = FindUniqueLegalMove(
+                candidateMoves,
+                candidate => IsLegalMove(position, candidate, ignoreTurn: true));
+            if (move == null)
+                return null;
+
+            return allowTurnMismatch ||
+                   IsLegalMove(position, move, ignoreTurn: false)
+                ? move
+                : null;
         }
 
         public static string? FindUniqueMoveMatchingOccupiedSquares(
@@ -264,6 +286,24 @@ namespace ChessClicker
                 }
 
             return occupiedSquares;
+        }
+
+        private static bool IsLegalMove(ChessBoard position, string move, bool ignoreTurn)
+        {
+            if (move.Length < 4 ||
+                move[0] is < 'a' or > 'h' ||
+                move[1] is < '1' or > '8' ||
+                move[2] is < 'a' or > 'h' ||
+                move[3] is < '1' or > '8')
+                return false;
+
+            return ignoreTurn
+                ? position.ValidateMoveIgnoringTurn(
+                    8 - (move[1] - '0'), move[0] - 'a',
+                    8 - (move[3] - '0'), move[2] - 'a')
+                : position.ValidateMove(
+                    8 - (move[1] - '0'), move[0] - 'a',
+                    8 - (move[3] - '0'), move[2] - 'a');
         }
 
         private static string? GetCastlingMove(HashSet<string> changedSquares)
