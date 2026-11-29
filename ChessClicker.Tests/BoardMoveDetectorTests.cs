@@ -21,6 +21,99 @@ public sealed class BoardMoveDetectorTests
         Assert.Equal(expectedMove, detectedMove);
     }
 
+    [Fact]
+    public void DetectsAndAppliesCustomPawnMoveWithoutCheckingChessLegality()
+    {
+        var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeCustomObservedMove("e2e5"));
+        IReadOnlySet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+
+        string? detectedMove =
+            BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+                ["e2e5"], trackedPosition, observedOccupiedSquares);
+
+        Assert.Equal("e2e5", detectedMove);
+        Assert.False(trackedPosition.ValidateMove(6, 4, 3, 4));
+        Assert.True(trackedPosition.MakeCustomObservedMove(detectedMove!, observedOccupiedSquares));
+        Assert.Equal('P', trackedPosition.GetPieceAt("e5"));
+        Assert.Equal(' ', trackedPosition.GetPieceAt("e2"));
+    }
+
+    [Fact]
+    public void DetectsBlackD7D6WhenTrackedTurnIsWhiteFromObservedBoard()
+    {
+        var trackedPosition = new ChessBoard("4k3/3p4/8/8/8/8/8/4K3 w - - 0 1");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.Equal("white", trackedPosition.Turn);
+        Assert.False(trackedPosition.ValidateMove(1, 3, 2, 3));
+        Assert.True(trackedPosition.ValidateMoveIgnoringTurn(1, 3, 2, 3));
+        Assert.True(displayedPosition.MakeCustomObservedMove("d7d6"));
+
+        IReadOnlyList<(int Rank, int File)> changedSquares = [(1, 3), (2, 3)];
+        string[] candidates = BoardMoveDetector.CreateCandidates(
+            changedSquares, isWhiteView: true, trackedPosition).Split('|');
+        IReadOnlySet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        string? detectedMove =
+            BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+                candidates, trackedPosition, observedOccupiedSquares);
+
+        Assert.Equal(new[] { "d7d6" }, candidates);
+        Assert.Equal("d7d6", detectedMove);
+        Assert.True(trackedPosition.MakeCustomObservedMove(detectedMove!, observedOccupiedSquares));
+        Assert.Equal('p', trackedPosition.GetPieceAt("d6"));
+        Assert.Equal("white", trackedPosition.Turn);
+    }
+
+    [Fact]
+    public void CustomObservedPawnPromotionDefaultsToQueen()
+    {
+        var trackedPosition = new ChessBoard("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeCustomObservedMove("a7a8"));
+        IReadOnlySet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+
+        string? detectedMove =
+            BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+                ["a7a8"], trackedPosition, observedOccupiedSquares);
+
+        Assert.Equal("a7a8q", detectedMove);
+        Assert.True(trackedPosition.MakeCustomObservedMove(detectedMove!, observedOccupiedSquares));
+        Assert.Equal('Q', trackedPosition.GetPieceAt("a8"));
+    }
+
+    [Fact]
+    public void DetectsCustomCaptureFromObservedOccupancy()
+    {
+        var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeCustomObservedMove("e2d7"));
+        IReadOnlySet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+
+        Assert.Equal("e2d7",
+            BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+                ["e2d7"], trackedPosition, observedOccupiedSquares));
+    }
+
+    [Fact]
+    public void DetectsAndAppliesCastlingFromObservedPieceOccupancy()
+    {
+        var trackedPosition = new ChessBoard("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeCustomObservedMove("e1g1"));
+        IReadOnlySet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+
+        string? detectedMove =
+            BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+                ["e1g1"], trackedPosition, observedOccupiedSquares);
+
+        Assert.Equal("e1g1", detectedMove);
+        Assert.True(trackedPosition.MakeCustomObservedMove(detectedMove!, observedOccupiedSquares));
+        Assert.Equal('K', trackedPosition.GetPieceAt("g1"));
+        Assert.Equal('R', trackedPosition.GetPieceAt("f1"));
+        Assert.Equal(' ', trackedPosition.GetPieceAt("h1"));
+    }
+
     [Theory]
     [InlineData("f3h4")]
     [InlineData("f3e5")]

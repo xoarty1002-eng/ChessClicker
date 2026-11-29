@@ -19,11 +19,11 @@ namespace ChessClicker
         private readonly ComboBox _engineSideInput;
         private readonly CheckBox _randomSkillInput;
         private readonly CheckBox _calibrateWhilePlayingInput;
-        private readonly CheckBox _processPossibleLegalTurnInput;
         private readonly CheckBox _doubleClickQueenPromotionInput;
         private readonly NumericUpDown _randomSkillIntervalInput;
         private readonly TextBox _startingPositionFenInput;
         private readonly TextBox _enginePathInput;
+        private readonly bool _legacyProcessPossibleLegalTurn;
 
         public ChessClickerSettings Settings => new(
             (int)_moveTimeInput.Value,
@@ -41,13 +41,14 @@ namespace ChessClicker
             (string)_engineSideInput.SelectedItem!,
             (int)_stableBoardDurationInput.Value,
             (int)_pieceSignatureSeparationInput.Value,
-            _processPossibleLegalTurnInput.Checked,
+            _legacyProcessPossibleLegalTurn,
             (int)_ambiguousMoveStableDurationInput.Value,
             _doubleClickQueenPromotionInput.Checked);
 
         public SettingsForm(ChessClickerSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
+            _legacyProcessPossibleLegalTurn = settings.ProcessPossibleLegalTurn;
 
             Text = "Settings";
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -153,18 +154,17 @@ namespace ChessClicker
             AddSetting(layout, "Minimum figure signature separation (%)", _pieceSignatureSeparationInput, 13);
             AddSetting(
                 layout,
-                "Stable wait when multiple legal moves (ms)",
+                "Stable wait when multiple move candidates (ms)",
                 _ambiguousMoveStableDurationInput,
                 14);
-            _processPossibleLegalTurnInput = new CheckBox
+            var moveTrackingNote = new Label
             {
-                Text = "Allow a unique move when it is legal only ignoring tracked turn",
-                Checked = settings.ProcessPossibleLegalTurn,
+                Text = "Board moves are tracked by changed piece occupancy; chess move legality is not checked.",
                 AutoSize = true,
                 Anchor = AnchorStyles.Left
             };
-            layout.Controls.Add(_processPossibleLegalTurnInput, 0, 15);
-            layout.SetColumnSpan(_processPossibleLegalTurnInput, 2);
+            layout.Controls.Add(moveTrackingNote, 0, 15);
+            layout.SetColumnSpan(moveTrackingNote, 2);
             _doubleClickQueenPromotionInput = new CheckBox
             {
                 Text = "Double-click queen promotion (100 ms interval)",

@@ -868,7 +868,7 @@ namespace ChessClicker
                 $"[Settings] Saved. Preview rate: {_settings.FramesPerSecond} FPS; " +
                 $"smoothing: {_settings.PreviewSmoothingPercent}%; " +
                 $"calibrate while playing: {_settings.CalibrateWhilePlaying}; " +
-                $"process unique legal move on turn mismatch: {_settings.ProcessPossibleLegalTurn}; " +
+                $"double-click queen promotion: {_settings.DoubleClickQueenPromotion}; " +
                 $"ambiguous move stable wait: {_settings.AmbiguousMoveStableDurationMilliseconds} ms.");
         }
 

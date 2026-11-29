@@ -173,6 +173,68 @@ namespace ChessClicker
                 candidates, position, observedOccupiedSquares);
         }
 
+        public static string? FindUniqueObservedMoveMatchingOccupiedSquares(
+            IEnumerable<string> candidates,
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+
+            return FindUniqueObservedMove(
+                ExpandCandidatesWithReversedDirections(candidates),
+                position,
+                observedOccupiedSquares,
+                requireExactPosition: true);
+        }
+
+        public static string? FindUniqueObservedMoveSupportedByOccupiedEndpoints(
+            IEnumerable<string> candidates,
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+
+            return FindUniqueObservedMove(
+                ExpandCandidatesWithReversedDirections(candidates),
+                position,
+                observedOccupiedSquares,
+                requireExactPosition: false);
+        }
+
+        public static string? FindUniqueObservedMoveMatchingPosition(
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares)
+        {
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+
+            List<string> candidates = new(64 * 64);
+            for (char fromFile = 'a'; fromFile <= 'h'; fromFile++)
+            {
+                for (char fromRank = '1'; fromRank <= '8'; fromRank++)
+                {
+                    string from = $"{fromFile}{fromRank}";
+                    if (position.GetPieceAt(from) == ' ')
+                        continue;
+
+                    for (char toFile = 'a'; toFile <= 'h'; toFile++)
+                        for (char toRank = '1'; toRank <= '8'; toRank++)
+                            if (fromFile != toFile || fromRank != toRank)
+                                candidates.Add(from + $"{toFile}{toRank}");
+                }
+            }
+
+            return FindUniqueObservedMove(
+                candidates,
+                position,
+                observedOccupiedSquares,
+                requireExactPosition: true);
+        }
+
         public static IReadOnlyList<string>? FindUniqueTwoPlySequenceMatchingPosition(
             ChessBoard position,
             IReadOnlySet<string> observedOccupiedSquares)
@@ -291,6 +353,99 @@ namespace ChessClicker
             }
 
             return expanded.ToArray();
+        }
+
+        private static string? FindUniqueObservedMove(
+            IEnumerable<string> candidates,
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares,
+            bool requireExactPosition)
+        {
+            string? matchingMove = null;
+            HashSet<string> distinctCandidates = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string candidate in candidates)
+            {
+                if (candidate == null ||
+                    (candidate.Length != 4 && candidate.Length != 5) ||
+                    candidate[0] is < 'a' or > 'h' ||
+                    candidate[1] is < '1' or > '8' ||
+                    candidate[2] is < 'a' or > 'h' ||
+                    candidate[3] is < '1' or > '8' ||
+                    candidate.Length == 5 && candidate[4] is not ('q' or 'r' or 'b' or 'n') ||
+                    !distinctCandidates.Add(candidate))
+                    continue;
+
+                string from = candidate[..2];
+                string to = candidate[2..4];
+                char piece = position.GetPieceAt(from);
+                if (piece == ' ' || from == to ||
+                    observedOccupiedSquares.Contains(from) ||
+                    !observedOccupiedSquares.Contains(to))
+                    continue;
+
+                bool matches = GetObservedOccupancyVariants(position, candidate)
+                    .Any(expected => requireExactPosition
+                        ? expected.SetEquals(observedOccupiedSquares)
+                        : expected.IsSubsetOf(observedOccupiedSquares));
+                if (!matches)
+                    continue;
+
+                string detectedMove = candidate;
+                if (char.ToUpperInvariant(piece) == 'P' &&
+                    (to[1] == '1' || to[1] == '8') &&
+                    detectedMove.Length == 4)
+                    detectedMove += 'q';
+
+                if (matchingMove != null)
+                    return null;
+                matchingMove = detectedMove;
+            }
+
+            return matchingMove;
+        }
+
+        private static IEnumerable<HashSet<string>> GetObservedOccupancyVariants(
+            ChessBoard position,
+            string move)
+        {
+            string from = move[..2];
+            string to = move[2..4];
+            char piece = position.GetPieceAt(from);
+            HashSet<string> expected = GetOccupiedSquares(position);
+            expected.Remove(from);
+            expected.Add(to);
+            yield return expected;
+
+            int fromRank = 8 - (from[1] - '0');
+            int toFile = to[0] - 'a';
+            if (char.ToUpperInvariant(piece) == 'P' &&
+                from[0] != to[0] &&
+                position.GetPieceAt(to) == ' ')
+            {
+                string capturedSquare = $"{to[0]}{8 - fromRank}";
+                if (position.GetPieceAt(capturedSquare) != ' ')
+                {
+                    HashSet<string> enPassantExpected = new(expected, StringComparer.Ordinal);
+                    enPassantExpected.Remove(capturedSquare);
+                    yield return enPassantExpected;
+                }
+            }
+
+            if (char.ToUpperInvariant(piece) == 'K' &&
+                Math.Abs(toFile - (from[0] - 'a')) == 2)
+            {
+                int rookFromFile = toFile > from[0] - 'a' ? 7 : 0;
+                int rookToFile = toFile > from[0] - 'a' ? toFile - 1 : toFile + 1;
+                string rookFrom = $"{(char)('a' + rookFromFile)}{from[1]}";
+                string rookTo = $"{(char)('a' + rookToFile)}{to[1]}";
+                if (position.GetPieceAt(rookFrom) != ' ')
+                {
+                    HashSet<string> castlingExpected = new(expected, StringComparer.Ordinal);
+                    castlingExpected.Remove(rookFrom);
+                    castlingExpected.Add(rookTo);
+                    yield return castlingExpected;
+                }
+            }
         }
 
         private static string? FindUniqueCandidate(

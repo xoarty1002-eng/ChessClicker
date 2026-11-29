@@ -5,6 +5,45 @@ namespace ChessClicker
 {
     public static class BoardBrightnessAnalyzer
     {
+        public static int[,] ExtractGridBrightness(int[,] grayscale)
+        {
+            ArgumentNullException.ThrowIfNull(grayscale);
+            if (grayscale.GetLength(0) < 8 || grayscale.GetLength(1) < 8)
+                throw new ArgumentException(
+                    "Grayscale image data must be at least 8-by-8 pixels.",
+                    nameof(grayscale));
+
+            int height = grayscale.GetLength(0);
+            int width = grayscale.GetLength(1);
+            int[,] brightness = new int[8, 8];
+            for (int rank = 0; rank < 8; rank++)
+            {
+                for (int file = 0; file < 8; file++)
+                {
+                    int left = file * width / 8;
+                    int right = (file + 1) * width / 8;
+                    int top = rank * height / 8;
+                    int bottom = (rank + 1) * height / 8;
+                    int marginX = Math.Min((right - left) / 8, (right - left - 1) / 2);
+                    int marginY = Math.Min((bottom - top) / 8, (bottom - top - 1) / 2);
+                    long total = 0;
+                    int samples = 0;
+                    for (int y = top + marginY; y < bottom - marginY; y++)
+                    {
+                        for (int x = left + marginX; x < right - marginX; x++)
+                        {
+                            total += grayscale[y, x];
+                            samples++;
+                        }
+                    }
+
+                    brightness[rank, file] = (int)(total / samples);
+                }
+            }
+
+            return brightness;
+        }
+
         public static IReadOnlyList<(int Rank, int File)> FindChangedSquares(
             int[,] previous,
             int[,] current,

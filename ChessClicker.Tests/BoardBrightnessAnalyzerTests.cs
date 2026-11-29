@@ -6,6 +6,61 @@ namespace ChessClicker.Tests;
 public sealed class BoardBrightnessAnalyzerTests
 {
     [Fact]
+    public void IgnoresBorderPixelsWhenExtractingCellBrightness()
+    {
+        int[,] first = FilledPixels(80, 80, 100);
+        int[,] second = FilledPixels(80, 80, 100);
+        for (int rank = 0; rank < 8; rank++)
+        {
+            for (int file = 0; file < 8; file++)
+            {
+                int left = file * 10;
+                int top = rank * 10;
+                for (int offset = 0; offset < 10; offset++)
+                {
+                    second[top, left + offset] = 250;
+                    second[top + 9, left + offset] = 250;
+                    second[top + offset, left] = 250;
+                    second[top + offset, left + 9] = 250;
+                }
+            }
+        }
+
+        int[,] firstBrightness = BoardBrightnessAnalyzer.ExtractGridBrightness(first);
+        int[,] secondBrightness = BoardBrightnessAnalyzer.ExtractGridBrightness(second);
+
+        Assert.Equal(firstBrightness, secondBrightness);
+    }
+
+    [Fact]
+    public void DetectsCellInteriorBrightnessChange()
+    {
+        int[,] previous = FilledPixels(80, 80, 100);
+        int[,] current = FilledPixels(80, 80, 100);
+        for (int y = 12; y < 18; y++)
+            for (int x = 42; x < 48; x++)
+                current[y, x] = 200;
+
+        int[,] previousBrightness = BoardBrightnessAnalyzer.ExtractGridBrightness(previous);
+        int[,] currentBrightness = BoardBrightnessAnalyzer.ExtractGridBrightness(current);
+
+        Assert.NotEqual(previousBrightness[1, 4], currentBrightness[1, 4]);
+    }
+
+    [Fact]
+    public void DoesNotIgnoreG8F6WhenItIsLegalForTheTrackedTurn()
+    {
+        var position = new ChessBoard(
+            "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+        IReadOnlyList<(int Rank, int File)> changedSquares = [(0, 6), (2, 5)];
+        string[] candidates = BoardMoveDetector.CreateCandidates(
+            changedSquares, isWhiteView: true, position).Split('|');
+
+        Assert.Equal("g8f6",
+            BoardMoveDetector.FindUniqueLegalMoveForTrackedTurn(candidates, position));
+    }
+
+    [Fact]
     public void FindsMoveSquaresDespiteBrightnessShiftAcrossEveryCell()
     {
         int[,] previous = FilledGrid(100);
@@ -216,5 +271,14 @@ public sealed class BoardBrightnessAnalyzerTests
             for (int file = 0; file < 8; file++)
                 grid[rank, file] = value;
         return grid;
+    }
+
+    private static int[,] FilledPixels(int height, int width, int value)
+    {
+        int[,] pixels = new int[height, width];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                pixels[y, x] = value;
+        return pixels;
     }
 }

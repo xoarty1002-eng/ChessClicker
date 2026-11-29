@@ -31,74 +31,15 @@ namespace ChessClicker
         }
 
         /// <summary>
-        /// Calculates the central average brightness for each of the 64 squares.
+        /// Averages brightness in each square's cropped interior, excluding its borders.
         /// </summary>
         public int[,] ExtractGridBrightness(Bitmap boardImage)
         {
-            int[,] brightnessMatrix = new int[8, 8];
-            if (boardImage == null) return brightnessMatrix;
+            if (boardImage == null)
+                return new int[8, 8];
 
-            if (boardImage.Width < 8 || boardImage.Height < 8)
-                throw new ArgumentException("The captured board must be at least 8-by-8 pixels.", nameof(boardImage));
-
-            BitmapData bitmapData = boardImage.LockBits(
-                new Rectangle(0, 0, boardImage.Width, boardImage.Height),
-                ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb
-            );
-
-            try
-            {
-                int bytesCount = Math.Abs(bitmapData.Stride) * boardImage.Height;
-                byte[] rgbValues = new byte[bytesCount];
-                Marshal.Copy(bitmapData.Scan0, rgbValues, 0, bytesCount);
-
-                int bytesPerPixel = 4;
-
-                for (int rank = 0; rank < 8; rank++)
-                {
-                    for (int file = 0; file < 8; file++)
-                    {
-                        int left = file * boardImage.Width / 8;
-                        int right = (file + 1) * boardImage.Width / 8;
-                        int top = rank * boardImage.Height / 8;
-                        int bottom = (rank + 1) * boardImage.Height / 8;
-                        int centerX = (left + right) / 2;
-                        int centerY = (top + bottom) / 2;
-                        int radiusX = Math.Min(2, Math.Max(0, (right - left - 1) / 2));
-                        int radiusY = Math.Min(2, Math.Max(0, (bottom - top - 1) / 2));
-
-                        long totalLuminance = 0;
-                        int samples = 0;
-
-                        for (int offsetY = -radiusY; offsetY <= radiusY; offsetY++)
-                        {
-                            for (int offsetX = -radiusX; offsetX <= radiusX; offsetX++)
-                            {
-                                int sampleX = centerX + offsetX;
-                                int sampleY = centerY + offsetY;
-                                int byteIndex = (sampleY * bitmapData.Stride) + (sampleX * bytesPerPixel);
-
-                                if (byteIndex + 2 < rgbValues.Length && byteIndex >= 0)
-                                {
-                                    int b = rgbValues[byteIndex];
-                                    int g = rgbValues[byteIndex + 1];
-                                    int r = rgbValues[byteIndex + 2];
-                                    totalLuminance += (r + g + b) / 3;
-                                    samples++;
-                                }
-                            }
-                        }
-
-                        brightnessMatrix[rank, file] = samples > 0 ? (int)(totalLuminance / samples) : 0;
-                    }
-                }
-            }
-            finally
-            {
-                boardImage.UnlockBits(bitmapData);
-            }
-
-            return brightnessMatrix;
+            return BoardBrightnessAnalyzer.ExtractGridBrightness(
+                ExtractGrayscale(boardImage));
         }
 
         public int[,] ExtractGrayscale(Bitmap image)

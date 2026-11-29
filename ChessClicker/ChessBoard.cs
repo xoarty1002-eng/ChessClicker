@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
@@ -310,6 +311,90 @@ namespace ChessClicker
         public bool MakeMove(string uciMove) => TryMakeMove(uciMove, enforceTurn: true);
 
         public bool MakeObservedMove(string uciMove) => TryMakeMove(uciMove, enforceTurn: false);
+
+        public bool MakeCustomObservedMove(
+            string uciMove,
+            IReadOnlySet<string>? observedOccupiedSquares = null)
+        {
+            string move;
+            try
+            {
+                move = ChessMoveNotation.Normalize(uciMove);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+
+            int fromFile = move[0] - 'a';
+            int fromRank = 8 - (move[1] - '0');
+            int toFile = move[2] - 'a';
+            int toRank = 8 - (move[3] - '0');
+            if (fromRank == toRank && fromFile == toFile)
+                return false;
+
+            int piece = _boardMatrix[fromRank, fromFile];
+            if (piece == 0)
+                return false;
+
+            bool promotes = Math.Abs(piece) == 1 && toRank is 0 or 7;
+            if (move.Length == 5 && !promotes)
+                return false;
+
+            int capturedPiece = _boardMatrix[toRank, toFile];
+            bool enPassantCapture = Math.Abs(piece) == 1 &&
+                                    fromFile != toFile &&
+                                    capturedPiece == 0 &&
+                                    _boardMatrix[fromRank, toFile] != 0 &&
+                                    (SquareName(toRank, toFile) == _enPassantSquare ||
+                                     observedOccupiedSquares != null &&
+                                     !observedOccupiedSquares.Contains(SquareName(fromRank, toFile)));
+            if (enPassantCapture)
+            {
+                capturedPiece = _boardMatrix[fromRank, toFile];
+                _boardMatrix[fromRank, toFile] = 0;
+            }
+
+            UpdateCastlingRights(piece, fromRank, fromFile, toRank, toFile, capturedPiece);
+            _enPassantSquare = Math.Abs(piece) == 1 && Math.Abs(toRank - fromRank) == 2
+                ? SquareName((toRank + fromRank) / 2, fromFile)
+                : "-";
+
+            _boardMatrix[toRank, toFile] = piece;
+            _boardMatrix[fromRank, fromFile] = 0;
+            if (Math.Abs(piece) == 6 && Math.Abs(toFile - fromFile) == 2)
+            {
+                int rookFromFile = toFile > fromFile ? 7 : 0;
+                int rookToFile = toFile > fromFile ? toFile - 1 : toFile + 1;
+                string rookFromSquare = SquareName(fromRank, rookFromFile);
+                string rookToSquare = SquareName(toRank, rookToFile);
+                if (_boardMatrix[fromRank, rookFromFile] == (piece > 0 ? 4 : -4) &&
+                    (observedOccupiedSquares == null ||
+                     !observedOccupiedSquares.Contains(rookFromSquare) &&
+                     observedOccupiedSquares.Contains(rookToSquare)))
+                {
+                    _boardMatrix[toRank, rookToFile] = _boardMatrix[fromRank, rookFromFile];
+                    _boardMatrix[fromRank, rookFromFile] = 0;
+                }
+            }
+
+            if (promotes)
+            {
+                int promotionPiece = move.Length == 5 ? move[4] switch
+                {
+                    'n' => 2, 'b' => 3, 'r' => 4, _ => 5
+                } : 5;
+                _boardMatrix[toRank, toFile] = piece > 0 ? promotionPiece : -promotionPiece;
+            }
+
+            _halfmoveClock = Math.Abs(piece) == 1 || capturedPiece != 0 ? 0 : _halfmoveClock + 1;
+            if (piece < 0)
+                _fullmoveNumber++;
+            Turn = piece > 0 ? "black" : "white";
+            Side = Turn;
+            UpdateGameStatusIfKingsPresent();
+            return true;
+        }
 
         private bool TryMakeMove(string uciMove, bool enforceTurn)
         {
