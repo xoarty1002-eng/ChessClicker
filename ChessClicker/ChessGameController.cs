@@ -1105,8 +1105,12 @@ namespace ChessClicker
 
             string? occupancyMove = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
                 [pendingMove], _board, observedOccupiedSquares);
-            if (!string.Equals(
-                    occupancyMove, pendingMove, StringComparison.OrdinalIgnoreCase) ||
+            bool clearPendingEndpoints =
+                !observedOccupiedSquares.Contains(pendingMove[..2]) &&
+                observedOccupiedSquares.Contains(pendingMove.Substring(2, 2));
+            if ((!string.Equals(
+                    occupancyMove, pendingMove, StringComparison.OrdinalIgnoreCase) &&
+                !clearPendingEndpoints) ||
                 !_moveConfirmation.TryConfirm(pendingMove[..4], out string? confirmedMove) ||
                 confirmedMove == null)
                 return false;

@@ -5,6 +5,41 @@ namespace ChessClicker
 {
     public static class PieceOccupancyAnalyzer
     {
+        public static bool TrySelectTopOccupiedSquares(
+            double[,] scores,
+            int occupiedSquareCount,
+            out bool[,] occupiedSquares)
+        {
+            ArgumentNullException.ThrowIfNull(scores);
+            if (scores.GetLength(0) != 8 || scores.GetLength(1) != 8)
+                throw new ArgumentException("Occupancy scores must contain an 8-by-8 grid.", nameof(scores));
+            if (occupiedSquareCount is < 1 or > 64)
+                throw new ArgumentOutOfRangeException(nameof(occupiedSquareCount));
+            if (scores.Cast<double>().Any(score => !double.IsFinite(score) || score < 0))
+                throw new ArgumentException("Occupancy scores must be finite and non-negative.", nameof(scores));
+
+            occupiedSquares = new bool[8, 8];
+            if (occupiedSquareCount == 64)
+            {
+                for (int rank = 0; rank < 8; rank++)
+                    for (int file = 0; file < 8; file++)
+                        occupiedSquares[rank, file] = true;
+                return true;
+            }
+
+            (double Score, int Rank, int File)[] rankedSquares =
+                (from rank in Enumerable.Range(0, 8)
+                 from file in Enumerable.Range(0, 8)
+                 select (scores[rank, file], rank, file))
+                .OrderByDescending(square => square.Item1)
+                .Take(occupiedSquareCount)
+                .ToArray();
+
+            foreach ((_, int rank, int file) in rankedSquares)
+                occupiedSquares[rank, file] = true;
+            return true;
+        }
+
         public static bool TrySelectOccupiedSquares(
             double[,] scores,
             int occupiedSquareCount,

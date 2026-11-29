@@ -88,6 +88,18 @@ public sealed class BoardPositionReconstructorTests
     }
 
     [Fact]
+    public void SelectsTopScoresWhenASeparationIsNotAvailable()
+    {
+        double[,] scores = new double[8, 8];
+        for (int index = 0; index < 32; index++)
+            scores[index / 8, index % 8] = 20;
+
+        Assert.True(PieceOccupancyAnalyzer.TrySelectTopOccupiedSquares(
+            scores, 32, out bool[,] occupied));
+        Assert.Equal(32, CountOccupied(occupied));
+    }
+
+    [Fact]
     public void SelectsExactConfiguredCountBeforeNeighboringCounts()
     {
         double[,] scores = new double[8, 8];

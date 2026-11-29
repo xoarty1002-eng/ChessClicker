@@ -67,8 +67,14 @@ namespace ChessClicker
 
             if (screenOccupancy == null)
             {
-                occupiedSquares = new HashSet<string>(StringComparer.Ordinal);
-                return false;
+                if (!PieceOccupancyAnalyzer.TrySelectTopOccupiedSquares(
+                        scores, pieceCount, out bool[,] topOccupancy))
+                {
+                    occupiedSquares = new HashSet<string>(StringComparer.Ordinal);
+                    return false;
+                }
+
+                screenOccupancy = topOccupancy;
             }
 
             HashSet<string> detectedSquares = new(StringComparer.Ordinal);
