@@ -1193,13 +1193,8 @@ namespace ChessClicker
                 moves, _board, observedOccupiedSquares, _settings.ProcessPossibleLegalTurn);
             move ??= BoardMoveDetector.FindUniqueLegalMoveSupportedByObservedEndpoints(
                 moves, _board, observedOccupiedSquares);
-            move ??= BoardMoveDetector.FindUniqueLegalMove(
-                moves,
-                candidate =>
-                {
-                    ChessBoard nextPosition = new(_board.GenerateFen());
-                    return nextPosition.MakeMove(candidate);
-                });
+            move ??= BoardMoveDetector.FindUniqueLegalMoveForTrackedTurn(
+                moves, _board);
             if (move == null)
                 return null;
 
@@ -1382,13 +1377,9 @@ namespace ChessClicker
                 _settings.ProcessPossibleLegalTurn) != null)
                 return true;
 
-            return BoardMoveDetector.FindUniqueLegalMove(
+            return BoardMoveDetector.FindUniqueLegalMoveForTrackedTurn(
                 candidates.Split('|', StringSplitOptions.RemoveEmptyEntries),
-                candidate =>
-                {
-                    ChessBoard nextPosition = new(_board.GenerateFen());
-                    return nextPosition.MakeMove(candidate);
-                }) != null;
+                _board) != null;
         }
 
         private bool IsLegalMove(string move)

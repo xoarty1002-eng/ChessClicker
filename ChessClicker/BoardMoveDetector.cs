@@ -22,6 +22,23 @@ namespace ChessClicker
             return legalMoves.Length == 1 ? legalMoves[0] : null;
         }
 
+        public static string? FindUniqueLegalMoveForTrackedTurn(
+            IEnumerable<string> candidates,
+            ChessBoard position)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+
+            string positionFen = position.GenerateFen();
+            return FindUniqueLegalMove(
+                candidates,
+                candidate =>
+                {
+                    ChessBoard nextPosition = new(positionFen);
+                    return nextPosition.MakeMove(candidate);
+                });
+        }
+
         public static bool IsSourceSquareOccupied(
             string move,
             ChessBoard position,

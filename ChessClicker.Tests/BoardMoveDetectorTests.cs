@@ -265,15 +265,39 @@ public sealed class BoardMoveDetectorTests
         observedOccupiedSquares.Add("c7");
         observedOccupiedSquares.Add("h7");
 
-        string? detectedMove = BoardMoveDetector.FindUniqueLegalMove(
-            ["c7c5", "f3g1"],
-            candidate =>
-            {
-                ChessBoard nextPosition = new(trackedPosition.GenerateFen());
-                return nextPosition.MakeMove(candidate);
-            });
+        string? detectedMove = BoardMoveDetector.FindUniqueLegalMoveForTrackedTurn(
+            ["c7c5", "f3g1", "c7h7", "h7c7"], trackedPosition);
 
         Assert.Equal("c7c5", detectedMove);
+    }
+
+    [Theory]
+    [InlineData("b8c6", "rnbqkbnr/pppp1ppp/8/4p3/3P4/5N2/PPP1PPPP/RNBQKB1R b KQkq - 1 3")]
+    [InlineData("e2e4", "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 1 1")]
+    public void PassesSingleLegalMoveWhenCandidatesContainLastTurnHighlights(
+        string move,
+        string fen)
+    {
+        var trackedPosition = new ChessBoard(fen);
+        string[] candidates =
+        [
+            move,
+            "a1a2",
+            "h8h7",
+            "g1g2"
+        ];
+
+        Assert.Equal(move, BoardMoveDetector.FindUniqueLegalMoveForTrackedTurn(
+            candidates, trackedPosition));
+    }
+
+    [Fact]
+    public void RejectsHighlightFallbackWhenTwoLegalMovesRemain()
+    {
+        var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+
+        Assert.Null(BoardMoveDetector.FindUniqueLegalMoveForTrackedTurn(
+            ["e2e4", "d2d4", "g1g2"], trackedPosition));
     }
 
     [Fact]
