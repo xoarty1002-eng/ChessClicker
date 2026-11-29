@@ -424,27 +424,30 @@ namespace ChessClicker
                             baseline, _settings.StartingPositionFen, _isWhiteView,
                             out _, out string? reconstructionIssue))
                     {
-                        if (_gameEndedAwaitingBoardReset && reconstructionIssue != null)
+                        if (reconstructionIssue != null)
                         {
                             Log(
-                                $"[Play blocked] The game ended, and the visible board does not match " +
-                                $"the configured starting position. Reset the board in the chess game, " +
-                                $"then press Play. {reconstructionIssue}");
+                                $"[Play blocked] The visible board could not be matched to the configured " +
+                                $"starting position or a single opening move. Reset the visible board or " +
+                                $"load its current FEN before pressing Play. {reconstructionIssue}");
                             return;
                         }
 
-                        if (!_gameEndedAwaitingBoardReset)
-                        {
-                            _controller.ResetPosition(_settings.StartingPositionFen);
-                            Log(reconstructionIssue == null
-                                ? "[Position reconstruction] Board matches the configured FEN; no move was inferred."
-                                : $"[Position reconstruction] {reconstructionIssue} Use Register opponent move or load the current FEN.");
-                        }
+                        _controller.ResetPosition(_settings.StartingPositionFen);
+                        Log("[Position reconstruction] Board matches the configured FEN; no move was inferred.");
                     }
 
                     _positionInitialized = true;
                     _startingPositionResetPending = false;
                     _gameEndedAwaitingBoardReset = false;
+                }
+
+                if (!_controller.BoardImageMatchesTrackedPosition(baseline, _isWhiteView))
+                {
+                    Log(
+                        "[Play blocked] Could not verify that the visible board matches the tracked position. " +
+                        "Reset the visible board or load its exact current FEN, then press Play again.");
+                    return;
                 }
 
                 _controller.ResetBoardTracking(baseline);

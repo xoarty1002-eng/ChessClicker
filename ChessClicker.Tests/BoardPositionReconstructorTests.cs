@@ -87,6 +87,19 @@ public sealed class BoardPositionReconstructorTests
             scores, occupiedSquareCount: 32, minimumSeparation: 8, out _));
     }
 
+    [Fact]
+    public void DoesNotTreatAnEmptyBoardAsTheConfiguredStartingPosition()
+    {
+        double[,] emptyBoardScores = new double[8, 8];
+
+        Assert.False(PieceOccupancyAnalyzer.TrySelectOccupiedSquares(
+            emptyBoardScores,
+            minimumOccupiedSquareCount: 31,
+            maximumOccupiedSquareCount: 32,
+            minimumSeparation: 8,
+            out _));
+    }
+
     private static HashSet<string> GetOccupiedSquares(ChessBoard board)
     {
         HashSet<string> occupied = new(StringComparer.Ordinal);

@@ -89,6 +89,12 @@ namespace ChessClicker
             _scanner.ResetStateTracking(boardImage);
         }
 
+        public bool BoardImageMatchesTrackedPosition(Bitmap boardImage, bool isWhiteView)
+        {
+            ArgumentNullException.ThrowIfNull(boardImage);
+            return BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView);
+        }
+
         public async Task ProcessRecalibratedBoardFrameAsync(
             Bitmap boardImage,
             Rectangle bounds,
@@ -704,6 +710,33 @@ namespace ChessClicker
             }
 
             using Bitmap baseline = CaptureBoard(bounds);
+            if (!BoardImageStillMatchesTrackedPosition(baseline, isWhiteView))
+            {
+                string? recoveredMove = ApplyDetectedMove(
+                    string.Empty, baseline, isWhiteView, out bool recoveredTurnMismatch);
+                _scanner.ResetStateTracking(baseline);
+                if (recoveredMove == null)
+                {
+                    StatusChanged?.Invoke(
+                        $"[Move blocked] The visible board does not match the tracked position, so {move} was not sent. " +
+                        "Reset the board or load its current FEN before continuing.");
+                    return;
+                }
+
+                NotifyBoardChanged();
+                StatusChanged?.Invoke(string.Equals(
+                    recoveredMove, move, StringComparison.OrdinalIgnoreCase)
+                    ? $"[Move confirmed] The board already shows {recoveredMove}; no additional clicks were sent."
+                    : recoveredTurnMismatch
+                        ? $"[Move recovered] Detected {recoveredMove} before sending {move}; the tracked position was synchronized."
+                        : $"[Move recovered] Detected {recoveredMove} before sending {move}; the tracked position was synchronized.");
+                if (StopIfGameOver())
+                    return;
+                if (continueGame && _automationActive && ShouldEngineMove(isWhiteView))
+                    await RequestEngineMoveCoreAsync(bounds, isWhiteView, cancellationToken);
+                return;
+            }
+
             _scanner.ResetStateTracking(baseline);
             _moveConfirmation.Expect(move);
             Point fromPoint = BoardMouseCoordinates.SquareCenter(move[..2], bounds, isWhiteView);

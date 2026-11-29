@@ -96,6 +96,21 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void DoesNotTreatTheDisplayedPositionTwoMovesAheadAsOneMissedMove()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkb1r/ppp2ppp/3p4/4N3/4P3/8/PPPP1PPP/RNBQKB1R w KQkq - 0 4");
+        var displayedPosition = new ChessBoard(
+            "r1bqkb1r/ppp2ppp/2np1n2/8/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 5");
+
+        Assert.Equal(' ', displayedPosition.GetPieceAt("e5"));
+        Assert.Equal('n', displayedPosition.GetPieceAt("c6"));
+        Assert.False(displayedPosition.MakeMove("e5c6"));
+        Assert.Null(BoardMoveDetector.FindUniqueMoveMatchingPosition(
+            trackedPosition, GetOccupiedSquares(displayedPosition)));
+    }
+
+    [Fact]
     public void DoesNotGuessWhenNoCandidateMatchesTheObservedOccupancy()
     {
         var position = new ChessBoard(ChessBoard.StandardStartingFen);
