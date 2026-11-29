@@ -75,6 +75,35 @@ namespace ChessClicker
             return changedSquares;
         }
 
+        public static IReadOnlyList<int> CreateAdaptiveThresholds(int preferredThreshold)
+        {
+            if (preferredThreshold < 1 || preferredThreshold > 100)
+                throw new ArgumentOutOfRangeException(nameof(preferredThreshold));
+
+            int[] fallbackThresholds =
+            {
+                1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20,
+                22, 24, 28, 32, 36, 42, 48, 60
+            };
+
+            List<int> thresholds = new() { preferredThreshold };
+            foreach (int threshold in fallbackThresholds)
+                if (!thresholds.Contains(threshold))
+                    thresholds.Add(threshold);
+
+            for (int distance = 1; distance <= 12; distance++)
+            {
+                int lower = preferredThreshold - distance;
+                int upper = preferredThreshold + distance;
+                if (lower >= 1 && !thresholds.Contains(lower))
+                    thresholds.Add(lower);
+                if (upper <= 100 && !thresholds.Contains(upper))
+                    thresholds.Add(upper);
+            }
+
+            return thresholds;
+        }
+
         private static void ValidateGrid(int[,] grid, string parameterName)
         {
             ArgumentNullException.ThrowIfNull(grid);

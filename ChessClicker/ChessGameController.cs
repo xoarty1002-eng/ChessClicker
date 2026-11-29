@@ -23,6 +23,7 @@ namespace ChessClicker
         private ChessClickerSettings _settings = ChessClickerSettings.Default;
         private string? _pendingClickedMove;
         private DateTimeOffset _pendingClickedMoveAt;
+        private int? _adaptiveBrightnessThreshold;
 
         private static readonly TimeSpan MoveConfirmationTimeout = TimeSpan.FromSeconds(8);
         private static readonly TimeSpan BoardStabilityTimeout = TimeSpan.FromSeconds(8);
@@ -61,6 +62,7 @@ namespace ChessClicker
         public void UpdateSettings(ChessClickerSettings settings)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+            _adaptiveBrightnessThreshold = null;
             _engineTurnCount = 0;
         }
 
@@ -486,6 +488,13 @@ namespace ChessClicker
 
                 string? clickedMove = _pendingClickedMove;
                 _pendingClickedMove = null;
+                if (appliedMove == null)
+                {
+                    (appliedMove, detectedMoveRecoveredTurnMismatch) =
+                        TryAdaptiveBrightnessReanalysis(
+                            boardImage, isWhiteView);
+                }
+
                 if (appliedMove == null)
                 {
                     StatusChanged?.Invoke(
@@ -1147,6 +1156,83 @@ namespace ChessClicker
             _lastIdlePositionAudit = DateTimeOffset.UtcNow;
             RememberSynchronizedBoard(boardImage);
             return true;
+        }
+
+        private (string? Move, bool RecoveredTurnMismatch)
+            TryAdaptiveBrightnessReanalysis(Bitmap boardImage, bool isWhiteView)
+        {
+            if (_synchronizedBoardBrightness == null)
+                return (null, false);
+
+            int[,] currentBrightness = _scanner.ExtractGridBrightness(boardImage);
+            if (BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView))
+                return (null, false);
+
+            if (!PieceAppearanceImageSampler.TryExtractOccupiedSquares(
+                    boardImage, _board, isWhiteView,
+                    out IReadOnlySet<string> observedOccupiedSquares))
+                return (null, false);
+
+            int preferredThreshold =
+                _adaptiveBrightnessThreshold ?? _settings.BrightnessThreshold;
+            Dictionary<string, (int Threshold, string Candidates)> matches =
+                new(StringComparer.OrdinalIgnoreCase);
+
+            foreach (int threshold in
+                     BoardBrightnessAnalyzer.CreateAdaptiveThresholds(preferredThreshold))
+            {
+                IReadOnlyList<(int Rank, int File)> changedSquares =
+                    BoardBrightnessAnalyzer.FindChangedSquares(
+                        _synchronizedBoardBrightness,
+                        currentBrightness,
+                        threshold);
+                if (changedSquares.Count == 0)
+                    continue;
+
+                string candidates = BoardMoveDetector.CreateCandidates(
+                    changedSquares, isWhiteView, _board);
+                if (string.IsNullOrEmpty(candidates))
+                    continue;
+
+                string[] moveCandidates = candidates.Split('|', StringSplitOptions.RemoveEmptyEntries);
+                string? move = BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+                    moveCandidates, _board, observedOccupiedSquares);
+                move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingPosition(
+                    _board, observedOccupiedSquares);
+                move ??= BoardMoveDetector.FindUniqueObservedMoveSupportedByOccupiedEndpoints(
+                    moveCandidates, _board, observedOccupiedSquares);
+                if (move == null)
+                    continue;
+
+                if (!matches.ContainsKey(move))
+                    matches.Add(move, (threshold, candidates));
+            }
+
+            if (matches.Count != 1)
+            {
+                StatusChanged?.Invoke(
+                    matches.Count == 0
+                        ? "[Brightness recalibration] Reanalysis found no unique occupancy-supported move at alternate thresholds."
+                        : "[Brightness recalibration] Reanalysis found conflicting moves at alternate thresholds; tracked position was left unchanged.");
+                return (null, false);
+            }
+
+            KeyValuePair<string, (int Threshold, string Candidates)> match =
+                matches.Single();
+            _adaptiveBrightnessThreshold = match.Value.Threshold;
+            string? appliedMove = ApplyDetectedMove(
+                match.Value.Candidates,
+                boardImage,
+                isWhiteView,
+                out bool recoveredTurnMismatch);
+
+            if (appliedMove == null)
+                return (null, false);
+
+            StatusChanged?.Invoke(
+                $"[Brightness recalibration] Threshold calibrated to {_adaptiveBrightnessThreshold.Value}; reanalyzed stable board and detected {appliedMove}.");
+            _scanner.ResetStateTracking(boardImage);
+            return (appliedMove, recoveredTurnMismatch);
         }
 
         private string? ApplyDetectedMove(

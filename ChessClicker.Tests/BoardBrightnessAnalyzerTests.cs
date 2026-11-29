@@ -86,6 +86,18 @@ public sealed class BoardBrightnessAnalyzerTests
     }
 
     [Fact]
+    public void AdaptiveThresholdsStartWithConfiguredValueAndIncludeNeighbors()
+    {
+        IReadOnlyList<int> thresholds =
+            BoardBrightnessAnalyzer.CreateAdaptiveThresholds(18);
+
+        Assert.Equal(18, thresholds[0]);
+        Assert.Contains(10, thresholds);
+        Assert.Contains(24, thresholds);
+        Assert.Equal(thresholds.Count, thresholds.Distinct().Count());
+    }
+
+    [Fact]
     public void IgnoresUniformBoardWideBrightnessShift()
     {
         int[,] previous = FilledGrid(80);
