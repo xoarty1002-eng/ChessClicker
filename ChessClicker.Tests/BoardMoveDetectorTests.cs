@@ -701,6 +701,32 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void RecoversKnightDevelopmentAndOpponentReplyAfterEngineMove()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("g1f3"));
+        Assert.True(displayedPosition.MakeMove("b8c6"));
+
+        IReadOnlyList<string>? recoveredSequence =
+            BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
+                trackedPosition,
+                GetOccupiedSquares(displayedPosition),
+                requiredFirstMove: "g1f3",
+                maximumSquareDifferences: 4);
+
+        Assert.Equal(new[] { "g1f3", "b8c6" }, recoveredSequence);
+        Assert.Equal(
+            new[] { "g1f3", "b8c6" },
+            BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
+                trackedPosition,
+                GetOccupiedSquares(displayedPosition),
+                requiredFirstMove: null,
+                maximumSquareDifferences: 4));
+    }
+
+    [Fact]
     public void RecoversAnyUniqueTwoPlyPositionWhenSingleMoveMatchingFails()
     {
         var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);

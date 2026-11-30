@@ -1059,7 +1059,7 @@ namespace ChessClicker
                 _scanner.ResetStateTracking(currentBoard);
             }
 
-            _moveConfirmation.Cancel();
+            _moveConfirmation.Expect(move);
             _scanner.ResetStateTracking(baseline);
             using Bitmap finalBoard = CaptureBoard(bounds);
             IReadOnlyList<(int Rank, int File)> changedSquares =
@@ -1079,6 +1079,8 @@ namespace ChessClicker
                 $"{(changedSquareList.Length == 0 ? "none" : changedSquareList)}. " +
                 $"{timeoutDetectionSummary} Verify the crop and click targets in the log. " +
                 $"The tracked position ({_board.Turn} to move) was not advanced.");
+            StatusChanged?.Invoke(
+                $"[Move pending] Still watching for {move}; a delayed board update can be confirmed without sending the move again.");
             StatusChanged?.Invoke(GameTroubleshooter.DiagnoseUnconfirmedMove(
                 move,
                 changedSquares.Count > 0,
