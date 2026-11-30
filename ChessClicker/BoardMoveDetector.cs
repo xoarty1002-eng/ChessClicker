@@ -90,6 +90,125 @@ namespace ChessClicker
                 out _);
         }
 
+        public static string? FindUniqueLegalMoveMatchingOccupiedSquares(
+            IEnumerable<string> candidates,
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+
+            string positionFen = position.GenerateFen();
+            return FindUniqueCandidate(
+                ExpandCandidatesWithReversedDirections(candidates),
+                candidate =>
+                {
+                    ChessBoard nextPosition = new(positionFen);
+                    return nextPosition.MakeMove(candidate) &&
+                           GetOccupiedSquares(nextPosition).SetEquals(observedOccupiedSquares);
+                },
+                out _);
+        }
+
+        public static string? FindUniqueLegalMoveMatchingPosition(
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares) =>
+            FindUniqueLegalMoveMatchingPositionWithinTolerance(
+                position, observedOccupiedSquares, maximumSquareDifferences: 0);
+
+        public static string? FindUniqueLegalMoveMatchingPositionWithinTolerance(
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares,
+            int maximumSquareDifferences)
+        {
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+            if (maximumSquareDifferences < 0)
+                throw new ArgumentOutOfRangeException(nameof(maximumSquareDifferences));
+
+            string startingFen = position.GenerateFen();
+            string? matchingMove = null;
+            int minimumDifferences = int.MaxValue;
+            foreach (string candidate in GetLegalMoves(position))
+            {
+                if (observedOccupiedSquares.Contains(candidate[..2]) ||
+                    !observedOccupiedSquares.Contains(candidate[2..4]))
+                    continue;
+
+                ChessBoard nextPosition = new(startingFen);
+                if (!nextPosition.MakeMove(candidate))
+                    continue;
+
+                HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
+                int differences =
+                    expectedOccupiedSquares.Count(square => !observedOccupiedSquares.Contains(square)) +
+                    observedOccupiedSquares.Count(square => !expectedOccupiedSquares.Contains(square));
+                if (differences > maximumSquareDifferences)
+                    continue;
+
+                if (differences < minimumDifferences)
+                {
+                    minimumDifferences = differences;
+                    matchingMove = candidate;
+                }
+                else if (differences == minimumDifferences)
+                {
+                    matchingMove = null;
+                }
+            }
+
+            return matchingMove;
+        }
+
+        public static string? FindUniqueLegalMoveWithinSquareTolerance(
+            IEnumerable<string> candidates,
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares,
+            int maximumSquareDifferences)
+        {
+            ArgumentNullException.ThrowIfNull(candidates);
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+            if (maximumSquareDifferences < 0)
+                throw new ArgumentOutOfRangeException(nameof(maximumSquareDifferences));
+
+            string positionFen = position.GenerateFen();
+            string? matchingMove = null;
+            int minimumDifferences = int.MaxValue;
+            foreach (string candidate in ExpandCandidatesWithReversedDirections(candidates)
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (candidate.Length is not (4 or 5) ||
+                    observedOccupiedSquares.Contains(candidate[..2]) ||
+                    !observedOccupiedSquares.Contains(candidate[2..4]))
+                    continue;
+
+                ChessBoard nextPosition = new(positionFen);
+                if (!nextPosition.MakeMove(candidate))
+                    continue;
+
+                HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
+                int differences =
+                    expectedOccupiedSquares.Count(square => !observedOccupiedSquares.Contains(square)) +
+                    observedOccupiedSquares.Count(square => !expectedOccupiedSquares.Contains(square));
+                if (differences > maximumSquareDifferences)
+                    continue;
+
+                if (differences < minimumDifferences)
+                {
+                    minimumDifferences = differences;
+                    matchingMove = candidate;
+                }
+                else if (differences == minimumDifferences)
+                {
+                    matchingMove = null;
+                }
+            }
+
+            return matchingMove;
+        }
+
         public static string? FindUniqueMoveSupportedByObservedOccupancy(
             IEnumerable<string> candidates,
             ChessBoard position,
@@ -222,8 +341,7 @@ namespace ChessClicker
                     continue;
 
                 ChessBoard nextPosition = new(positionFen);
-                if (!nextPosition.MakeMove(candidate) &&
-                    !nextPosition.MakeObservedMove(candidate))
+                if (!nextPosition.MakeMove(candidate))
                     continue;
 
                 HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
@@ -271,8 +389,7 @@ namespace ChessClicker
                     continue;
 
                 ChessBoard nextPosition = new(positionFen);
-                if (!nextPosition.MakeMove(candidate) &&
-                    !nextPosition.MakeObservedMove(candidate))
+                if (!nextPosition.MakeMove(candidate))
                     continue;
 
                 HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
@@ -461,54 +578,62 @@ namespace ChessClicker
         public static IReadOnlyList<string>? FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
             ChessBoard position,
             IReadOnlySet<string> observedOccupiedSquares,
-            string requiredFirstMove,
+            string? requiredFirstMove,
             int maximumSquareDifferences)
         {
             ArgumentNullException.ThrowIfNull(position);
             ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
-            ArgumentException.ThrowIfNullOrWhiteSpace(requiredFirstMove);
-            if (requiredFirstMove.Length is not (4 or 5))
+            if (requiredFirstMove != null &&
+                (requiredFirstMove.Length is not (4 or 5) ||
+                 requiredFirstMove.Any(character => char.IsWhiteSpace(character))))
                 throw new ArgumentException("Moves must use UCI notation.", nameof(requiredFirstMove));
             if (maximumSquareDifferences < 0)
                 throw new ArgumentOutOfRangeException(nameof(maximumSquareDifferences));
 
             string startingFen = position.GenerateFen();
-            string requiredMove = requiredFirstMove.ToLowerInvariant();
-            if (observedOccupiedSquares.Contains(requiredMove[..2]) ||
-                !observedOccupiedSquares.Contains(requiredMove[2..4]))
-                return null;
-
-            ChessBoard afterFirstMove = new(startingFen);
-            if (!afterFirstMove.MakeMove(requiredMove))
+            string? requiredMove = requiredFirstMove?.ToLowerInvariant();
+            if (requiredMove != null &&
+                (observedOccupiedSquares.Contains(requiredMove[..2]) ||
+                 !observedOccupiedSquares.Contains(requiredMove[2..4])))
                 return null;
 
             IReadOnlyList<string>? matchingSequence = null;
             int minimumDifferences = int.MaxValue;
-            foreach (string secondMove in GetLegalMoves(afterFirstMove))
+            IEnumerable<string> firstMoves = requiredMove == null
+                ? GetLegalMoves(position)
+                : [requiredMove];
+            foreach (string firstMove in firstMoves)
             {
-                if (observedOccupiedSquares.Contains(secondMove[..2]) ||
-                    !observedOccupiedSquares.Contains(secondMove[2..4]))
+                ChessBoard afterFirstMove = new(startingFen);
+                if (!afterFirstMove.MakeMove(firstMove))
                     continue;
 
-                ChessBoard afterSecondMove = new(afterFirstMove.GenerateFen());
-                if (!afterSecondMove.MakeMove(secondMove))
-                    continue;
-
-                HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(afterSecondMove);
-                int differences =
-                    expectedOccupiedSquares.Count(square => !observedOccupiedSquares.Contains(square)) +
-                    observedOccupiedSquares.Count(square => !expectedOccupiedSquares.Contains(square));
-                if (differences > maximumSquareDifferences)
-                    continue;
-
-                if (differences < minimumDifferences)
+                foreach (string secondMove in GetLegalMoves(afterFirstMove))
                 {
-                    minimumDifferences = differences;
-                    matchingSequence = [requiredMove, secondMove];
-                }
-                else if (differences == minimumDifferences)
-                {
-                    matchingSequence = null;
+                    if (observedOccupiedSquares.Contains(secondMove[..2]) ||
+                        !observedOccupiedSquares.Contains(secondMove[2..4]))
+                        continue;
+
+                    ChessBoard afterSecondMove = new(afterFirstMove.GenerateFen());
+                    if (!afterSecondMove.MakeMove(secondMove))
+                        continue;
+
+                    HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(afterSecondMove);
+                    int differences =
+                        expectedOccupiedSquares.Count(square => !observedOccupiedSquares.Contains(square)) +
+                        observedOccupiedSquares.Count(square => !expectedOccupiedSquares.Contains(square));
+                    if (differences > maximumSquareDifferences)
+                        continue;
+
+                    if (differences < minimumDifferences)
+                    {
+                        minimumDifferences = differences;
+                        matchingSequence = [firstMove, secondMove];
+                    }
+                    else if (differences == minimumDifferences)
+                    {
+                        matchingSequence = null;
+                    }
                 }
             }
 

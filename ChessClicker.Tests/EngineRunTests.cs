@@ -90,6 +90,41 @@ public sealed class EngineRunTests
             new EngineRun().EnsureEngineInstalledAsync(nonexistentPath));
     }
 
+    [Theory]
+    [InlineData("../outside", "https://github.com/official-stockfish/Stockfish/releases/download/sf_17.1/stockfish.zip")]
+    [InlineData("sf_17.1", "https://example.com/stockfish.zip")]
+    public async Task StockfishDownloaderRejectsUnsafeReleaseMetadata(
+        string version,
+        string downloadUrl)
+    {
+        var release = new StockfishRelease(version, "stockfish.zip", downloadUrl);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            new EngineRun().DownloadStockfishReleaseAsync(release));
+    }
+
+    [Fact]
+    public void PrefersUniversalOrBaselineStockfishArchivesOverCpuSpecificBuilds()
+    {
+        Assert.Equal(
+            "stockfish-windows-x86-64-universal.zip",
+            EngineRun.SelectPreferredWindowsX64AssetName(
+            [
+                "stockfish-windows-x86-64-avx512.zip",
+                "stockfish-windows-x86-64-universal.zip",
+                "stockfish-windows-x86-64-avx2.zip"
+            ]));
+
+        Assert.Equal(
+            "stockfish-windows-x86-64.zip",
+            EngineRun.SelectPreferredWindowsX64AssetName(
+            [
+                "stockfish-windows-x86-64-avx512.zip",
+                "stockfish-windows-x86-64-bmi2.zip",
+                "stockfish-windows-x86-64.zip"
+            ]));
+    }
+
     [Fact]
     public async Task OptInInstalledEngineReturnsALegalStartingPositionMove()
     {

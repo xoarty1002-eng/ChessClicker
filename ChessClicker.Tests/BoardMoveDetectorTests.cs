@@ -202,6 +202,37 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void LegalOccupancyMatchingRejectsOutOfTurnMovesAndHighlightOnlyChanges()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1");
+        var outOfTurnPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(outOfTurnPosition.MakeObservedMove("e2e4"));
+
+        Assert.Null(BoardMoveDetector.FindUniqueLegalMoveMatchingOccupiedSquares(
+            ["e2e4"], trackedPosition, GetOccupiedSquares(outOfTurnPosition)));
+
+        var unchangedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+        IReadOnlySet<string> unchangedOccupiedSquares = GetOccupiedSquares(unchangedPosition);
+        Assert.Null(BoardMoveDetector.FindUniqueLegalMoveMatchingOccupiedSquares(
+            ["e2e4"], unchangedPosition, unchangedOccupiedSquares));
+        Assert.Null(BoardMoveDetector.FindUniqueLegalMoveWithinSquareTolerance(
+            ["e2e4"], unchangedPosition, unchangedOccupiedSquares,
+            maximumSquareDifferences: 4));
+    }
+
+    [Fact]
+    public void LegalOccupancyMatchingRejectsCustomIllegalMoves()
+    {
+        var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeCustomObservedMove("e2e5"));
+
+        Assert.Null(BoardMoveDetector.FindUniqueLegalMoveMatchingOccupiedSquares(
+            ["e2e5"], trackedPosition, GetOccupiedSquares(displayedPosition)));
+    }
+
+    [Fact]
     public void ConfirmsBlackE7E6FromBoardOccupancyAndAdvancesToWhiteTurn()
     {
         var trackedPosition = new ChessBoard(
@@ -667,6 +698,26 @@ public sealed class BoardMoveDetectorTests
             observedOccupiedSquares,
             "d2d4",
             maximumSquareDifferences: 4));
+    }
+
+    [Fact]
+    public void RecoversAnyUniqueTwoPlyPositionWhenSingleMoveMatchingFails()
+    {
+        var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeMove("e2e4"));
+        Assert.True(displayedPosition.MakeMove("d7d5"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        observedOccupiedSquares.Add("a3");
+
+        IReadOnlyList<string>? recoveredSequence =
+            BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
+                trackedPosition,
+                observedOccupiedSquares,
+                requiredFirstMove: null,
+                maximumSquareDifferences: 4);
+
+        Assert.Equal(new[] { "e2e4", "d7d5" }, recoveredSequence);
     }
 
     [Fact]

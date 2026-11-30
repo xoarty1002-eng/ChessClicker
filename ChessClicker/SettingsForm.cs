@@ -1,5 +1,7 @@
 using System;
 using System.Drawing;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace ChessClicker
@@ -23,6 +25,13 @@ namespace ChessClicker
         private readonly NumericUpDown _randomSkillIntervalInput;
         private readonly TextBox _startingPositionFenInput;
         private readonly TextBox _enginePathInput;
+        private readonly ComboBox _stockfishVersionInput;
+        private readonly Button _browseEngineButton;
+        private readonly Button _downloadStockfishButton;
+        private readonly Button _saveButton;
+        private readonly Label _engineDownloadStatus;
+        private readonly EngineRun _stockfishManager = new();
+        private readonly CancellationTokenSource _formCancellation = new();
         private readonly bool _legacyProcessPossibleLegalTurn;
 
         public ChessClickerSettings Settings => new(
@@ -56,11 +65,14 @@ namespace ChessClicker
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(560, 870);
+            ClientSize = new Size(560, 740);
+            AutoScroll = true;
 
             var layout = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill,
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 2,
                 RowCount = 19,
                 Padding = new Padding(12)
@@ -69,6 +81,7 @@ namespace ChessClicker
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
             for (int row = 0; row < 16; row++)
                 layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+            layout.RowStyles[11].Height = 90;
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
@@ -133,15 +146,44 @@ namespace ChessClicker
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 1
+                RowCount = 3
             };
             enginePathPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             enginePathPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
-            var browseEngineButton = new Button { Text = "Browse...", Dock = DockStyle.Fill };
-            browseEngineButton.Click += BrowseEngineButton_Click;
+            enginePathPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+            enginePathPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+            enginePathPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+            _browseEngineButton = new Button { Text = "Browse...", Dock = DockStyle.Fill };
+            _browseEngineButton.Click += BrowseEngineButton_Click;
+            _stockfishVersionInput = new ComboBox
+            {
+                Dock = DockStyle.Fill,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Enabled = false
+            };
+            _downloadStockfishButton = new Button
+            {
+                Text = "Download",
+                Dock = DockStyle.Fill,
+                Enabled = false
+            };
+            _stockfishVersionInput.SelectedIndexChanged += (_, _) =>
+                _downloadStockfishButton.Enabled = _stockfishVersionInput.SelectedItem is StockfishRelease;
+            _downloadStockfishButton.Click += DownloadStockfishButton_Click;
+            _engineDownloadStatus = new Label
+            {
+                Text = "Loading official Stockfish releases...",
+                Dock = DockStyle.Fill,
+                AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
             enginePathPanel.Controls.Add(_enginePathInput, 0, 0);
-            enginePathPanel.Controls.Add(browseEngineButton, 1, 0);
-            AddSetting(layout, "UCI engine executable (blank = auto Stockfish)", enginePathPanel, 11);
+            enginePathPanel.Controls.Add(_browseEngineButton, 1, 0);
+            enginePathPanel.Controls.Add(_stockfishVersionInput, 0, 1);
+            enginePathPanel.Controls.Add(_downloadStockfishButton, 1, 1);
+            enginePathPanel.Controls.Add(_engineDownloadStatus, 0, 2);
+            enginePathPanel.SetColumnSpan(_engineDownloadStatus, 2);
+            AddSetting(layout, "UCI executable or Stockfish version", enginePathPanel, 11);
             _startingPositionFenInput = new TextBox
             {
                 Text = settings.StartingPositionFen,
@@ -154,12 +196,12 @@ namespace ChessClicker
             AddSetting(layout, "Minimum figure signature separation (%)", _pieceSignatureSeparationInput, 13);
             AddSetting(
                 layout,
-                "Stable wait when multiple move candidates (ms)",
+                "Move animation settle (ms)",
                 _ambiguousMoveStableDurationInput,
                 14);
             var moveTrackingNote = new Label
             {
-                Text = "Board moves are tracked by changed piece occupancy; chess move legality is not checked.",
+                Text = "Board moves are accepted only when legal for the tracked side to move; highlights are filtered by piece occupancy.",
                 AutoSize = true,
                 Anchor = AnchorStyles.Left
             };
@@ -189,16 +231,19 @@ namespace ChessClicker
                 FlowDirection = FlowDirection.RightToLeft,
                 Dock = DockStyle.Fill
             };
-            var saveButton = new Button { Text = "Save", DialogResult = DialogResult.OK, AutoSize = true };
+            _saveButton = new Button { Text = "Save", DialogResult = DialogResult.OK, AutoSize = true };
             var cancelButton = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
-            buttons.Controls.Add(saveButton);
+            buttons.Controls.Add(_saveButton);
             buttons.Controls.Add(cancelButton);
             layout.Controls.Add(buttons, 0, 18);
             layout.SetColumnSpan(buttons, 2);
 
             Controls.Add(layout);
-            AcceptButton = saveButton;
+            AcceptButton = _saveButton;
             CancelButton = cancelButton;
+            Shown += async (_, _) => await LoadStockfishReleasesAsync();
+            FormClosing += (_, _) => _formCancellation.Cancel();
+            FormClosed += (_, _) => _formCancellation.Dispose();
         }
 
         private static NumericUpDown CreateNumber(int value, int minimum, int maximum, int increment = 1) =>
@@ -233,6 +278,76 @@ namespace ChessClicker
             };
             if (dialog.ShowDialog(this) == DialogResult.OK)
                 _enginePathInput.Text = dialog.FileName;
+        }
+
+        private async Task LoadStockfishReleasesAsync()
+        {
+            try
+            {
+                IReadOnlyList<StockfishRelease> releases =
+                    await _stockfishManager.GetAvailableStockfishReleasesAsync(
+                        _formCancellation.Token);
+                if (IsDisposed)
+                    return;
+
+                _stockfishVersionInput.Items.Clear();
+                _stockfishVersionInput.Items.AddRange(releases.Cast<object>().ToArray());
+                _stockfishVersionInput.SelectedIndex = 0;
+                _stockfishVersionInput.Enabled = true;
+                _engineDownloadStatus.Text = $"{releases.Count} official Windows releases available.";
+            }
+            catch (OperationCanceledException) when (_formCancellation.IsCancellationRequested)
+            {
+            }
+            catch (Exception exception)
+            {
+                if (!IsDisposed)
+                    _engineDownloadStatus.Text = $"Could not load Stockfish versions: {exception.Message}";
+            }
+        }
+
+        private async void DownloadStockfishButton_Click(object? sender, EventArgs e)
+        {
+            if (_stockfishVersionInput.SelectedItem is not StockfishRelease release)
+                return;
+
+            _downloadStockfishButton.Enabled = false;
+            _stockfishVersionInput.Enabled = false;
+            _browseEngineButton.Enabled = false;
+            _enginePathInput.Enabled = false;
+            _saveButton.Enabled = false;
+            _engineDownloadStatus.Text = $"Downloading Stockfish {release.TagName}...";
+            try
+            {
+                string executablePath = await _stockfishManager.DownloadStockfishReleaseAsync(
+                    release, _formCancellation.Token);
+                if (IsDisposed)
+                    return;
+
+                _enginePathInput.Text = executablePath;
+                _engineDownloadStatus.Text =
+                    $"Stockfish {release.TagName} installed. Save to use this version.";
+            }
+            catch (OperationCanceledException) when (_formCancellation.IsCancellationRequested)
+            {
+            }
+            catch (Exception exception)
+            {
+                if (!IsDisposed)
+                    _engineDownloadStatus.Text = $"Stockfish download failed: {exception.Message}";
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    _stockfishVersionInput.Enabled = true;
+                    _downloadStockfishButton.Enabled =
+                        _stockfishVersionInput.SelectedItem is StockfishRelease;
+                    _browseEngineButton.Enabled = true;
+                    _enginePathInput.Enabled = true;
+                    _saveButton.Enabled = true;
+                }
+            }
         }
 
         private static void AddSetting(TableLayoutPanel layout, string label, Control input, int row)

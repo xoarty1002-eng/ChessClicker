@@ -154,8 +154,7 @@ namespace ChessClicker
 
                 if (pendingMove != null)
                     _moveConfirmation.Cancel();
-                string? move = ApplyDetectedMove(
-                    string.Empty, boardImage, isWhiteView, out bool recoveredTurnMismatch);
+                string? move = ApplyDetectedMove(string.Empty, boardImage, isWhiteView);
                 _scanner.ResetStateTracking(boardImage);
 
                 if (move == null)
@@ -165,7 +164,7 @@ namespace ChessClicker
                     if (!BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView))
                     {
                         StatusChanged?.Invoke(
-                            "[Move not synchronized] Live calibration changed the board crop, but the displayed position could not be matched to one unique piece relocation; the tracked position was not changed.");
+                            "[Move not synchronized] Live calibration changed the board crop, but no unique legal move sequence matched the displayed occupancy; the tracked position was not changed.");
                     }
                     return;
                 }
@@ -173,12 +172,8 @@ namespace ChessClicker
                 _pendingClickedMove = null;
                 NotifyBoardChanged();
                 StatusChanged?.Invoke(
-                    pendingMove != null && recoveredTurnMismatch
-                        ? $"[Move recovered] The board shows {move}, not the expected engine move {pendingMove}; processed it despite the tracked turn mismatch after live calibration."
-                    : pendingMove != null
+                    pendingMove != null
                         ? $"[Move confirmed] The board shows {move}, not the expected engine move {pendingMove}; tracked the displayed move after live calibration."
-                    : recoveredTurnMismatch
-                        ? $"[Move recovered] Detected {move} from full-board piece occupancy after live calibration despite the tracked turn mismatch."
                         : $"[Move confirmed] Detected {move} from full-board piece occupancy after live calibration.");
                 if (StopIfGameOver())
                     return;
@@ -320,16 +315,14 @@ namespace ChessClicker
             return true;
         }
 
-        private async Task<(string? Move, bool RecoveredTurnMismatch)>
+        private async Task<string?>
             RetryAmbiguousMoveAfterAnimationAsync(
                 string candidates,
                 Rectangle bounds,
                 bool isWhiteView,
                 CancellationToken cancellationToken)
         {
-            int requiredMilliseconds = Math.Max(
-                _settings.StableBoardDurationMilliseconds,
-                _settings.AmbiguousMoveStableDurationMilliseconds);
+            int requiredMilliseconds = MoveAnimationStableDurationMilliseconds;
             StatusChanged?.Invoke(
                 $"[Move detection] Multiple move candidates remain; waiting for the board to stay stable for {requiredMilliseconds} ms before retrying.");
 
@@ -338,18 +331,15 @@ namespace ChessClicker
             {
                 StatusChanged?.Invoke(
                     "[Move detection] The board did not settle after the longer animation wait; no ambiguous move was applied.");
-                return (null, false);
+                return null;
             }
 
             using Bitmap stableBoard = CaptureBoard(bounds);
             _scanner.ResetStateTracking(stableBoard);
             if (BoardImageStillMatchesTrackedPosition(stableBoard, isWhiteView))
-                return (null, false);
+                return null;
 
-            return (
-                ApplyDetectedMove(
-                    candidates, stableBoard, isWhiteView, out bool recoveredTurnMismatch),
-                recoveredTurnMismatch);
+            return ApplyDetectedMove(candidates, stableBoard, isWhiteView);
         }
 
         private bool HasMultipleMoveCandidates(string candidates)
@@ -388,7 +378,7 @@ namespace ChessClicker
                     isWhiteView,
                     out IReadOnlyList<(int Rank, int File)> detectedSquares,
                     _settings.BrightnessThreshold,
-                    _settings.StableBoardDurationMilliseconds,
+                    MoveAnimationStableDurationMilliseconds,
                     _board);
                 if (string.IsNullOrEmpty(candidates))
                 {
@@ -427,17 +417,14 @@ namespace ChessClicker
 
                     if (detectedSquares.Count > 0)
                     {
-                        string? occupancyDetectedMove = ApplyDetectedMove(
-                            string.Empty, boardImage, isWhiteView,
-                            out bool recoveredTurnMismatch);
+                        string? occupancyDetectedMove =
+                            ApplyDetectedMove(string.Empty, boardImage, isWhiteView);
                         if (occupancyDetectedMove != null)
                         {
                             NotifyBoardChanged();
                             _lastIdlePositionAudit = DateTimeOffset.UtcNow;
                             StatusChanged?.Invoke(
-                                recoveredTurnMismatch
-                                    ? $"[Move recovered] Detected {occupancyDetectedMove} from full-board piece occupancy despite the tracked turn mismatch."
-                                    : $"[Move confirmed] Detected {occupancyDetectedMove} from full-board piece occupancy.");
+                                $"[Move confirmed] Detected {occupancyDetectedMove} from full-board piece occupancy.");
                             if (StopIfGameOver())
                                 return;
                             if (ShouldEngineMove(isWhiteView))
@@ -467,7 +454,7 @@ namespace ChessClicker
                 StatusChanged?.Invoke($"[Board detection] {detectionSummary}");
 
                 if (BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView) &&
-                    !HasUniqueMoveSupportedByObservedOccupancy(
+                    !HasUniqueLegalMoveSupportedByObservedOccupancy(
                         candidates, boardImage, isWhiteView))
                 {
                     _scanner.ResetStateTracking(boardImage);
@@ -513,13 +500,12 @@ namespace ChessClicker
 
                         _scanner.ResetStateTracking(boardImage);
                         _moveConfirmation.Cancel();
-                        string? observedMove = ApplyDetectedMove(
-                            candidates, boardImage, isWhiteView, out bool pendingMoveRecoveredTurnMismatch);
+                        string? observedMove =
+                            ApplyDetectedMove(candidates, boardImage, isWhiteView);
                         if (observedMove == null && HasMultipleMoveCandidates(candidates))
                         {
-                            (observedMove, pendingMoveRecoveredTurnMismatch) =
-                                await RetryAmbiguousMoveAfterAnimationAsync(
-                                    candidates, bounds, isWhiteView, cancellationToken);
+                            observedMove = await RetryAmbiguousMoveAfterAnimationAsync(
+                                candidates, bounds, isWhiteView, cancellationToken);
                         }
                         if (observedMove == null)
                         {
@@ -531,9 +517,7 @@ namespace ChessClicker
 
                         NotifyBoardChanged();
                         StatusChanged?.Invoke(
-                            pendingMoveRecoveredTurnMismatch
-                                ? $"[Move recovered] The board shows {observedMove}, not the expected engine move {pendingMove}; processed it despite the tracked turn mismatch."
-                                : $"[Move confirmed] The board shows {observedMove}, not the expected engine move {pendingMove}; tracked the displayed move.");
+                            $"[Move confirmed] The board shows {observedMove}, not the expected engine move {pendingMove}; tracked the displayed move.");
                         if (StopIfGameOver())
                             return;
                         if (_automationActive && ShouldEngineMove(isWhiteView))
@@ -543,36 +527,31 @@ namespace ChessClicker
                 }
 
                 string? appliedMove = ApplyDetectedMove(
-                    candidates, boardImage, isWhiteView, out bool detectedMoveRecoveredTurnMismatch);
+                    candidates, boardImage, isWhiteView);
                 if (appliedMove == null && HasMultipleMoveCandidates(candidates))
                 {
-                    (appliedMove, detectedMoveRecoveredTurnMismatch) =
-                        await RetryAmbiguousMoveAfterAnimationAsync(
-                            candidates, bounds, isWhiteView, cancellationToken);
+                    appliedMove = await RetryAmbiguousMoveAfterAnimationAsync(
+                        candidates, bounds, isWhiteView, cancellationToken);
                 }
 
                 string? clickedMove = _pendingClickedMove;
                 _pendingClickedMove = null;
                 if (appliedMove == null)
                 {
-                    (appliedMove, detectedMoveRecoveredTurnMismatch) =
-                        TryAdaptiveBrightnessReanalysis(
-                            boardImage, isWhiteView);
+                    appliedMove = TryAdaptiveBrightnessReanalysis(boardImage, isWhiteView);
                 }
 
                 if (appliedMove == null)
                 {
                     StatusChanged?.Invoke(
-                        $"[Ignored board change] No unique piece relocation was supported by observed occupancy. {detectionSummary}");
+                        $"[Ignored board change] No unique legal move sequence was supported by observed occupancy. {detectionSummary}");
                     return;
                 }
 
                 NotifyBoardChanged();
                 _lastIdlePositionAudit = DateTimeOffset.UtcNow;
                 StatusChanged?.Invoke(clickedMove == null
-                    ? detectedMoveRecoveredTurnMismatch
-                        ? $"[Move recovered] Processed {appliedMove} despite the tracked turn mismatch; the tracked position was synchronized."
-                        : $"[Move confirmed] Detected {appliedMove} from the stable board image."
+                    ? $"[Move confirmed] Detected {appliedMove} from the stable board image."
                     : string.Equals(clickedMove, appliedMove, StringComparison.OrdinalIgnoreCase)
                         ? $"[Move confirmed] Clicked move {appliedMove} appeared on the stable board."
                         : $"[Move confirmed] Board shows {appliedMove}, not clicked move {clickedMove}; tracked the displayed move.");
@@ -629,8 +608,7 @@ namespace ChessClicker
             if (piece == ' ')
                 throw new InvalidOperationException($"There is no piece on {move[..2]}.");
 
-            bool applied = _board.MakeMove(move) || _board.MakeObservedMove(move);
-            if (!applied)
+            if (!_board.MakeMove(move))
                 throw new InvalidOperationException(
                     $"Move {move} is not legal in the tracked position {_board.Turn} to move.");
 
@@ -846,7 +824,7 @@ namespace ChessClicker
                 !BoardImageStillMatchesTrackedPosition(baseline, isWhiteView))
             {
                 string? recoveredMove = ApplyDetectedMove(
-                    string.Empty, baseline, isWhiteView, out _);
+                    string.Empty, baseline, isWhiteView);
                 _scanner.ResetStateTracking(baseline);
                 if (recoveredMove == null)
                 {
@@ -977,7 +955,7 @@ namespace ChessClicker
                     isWhiteView,
                     out IReadOnlyList<(int Rank, int File)> detectedSquares,
                     _settings.BrightnessThreshold,
-                    _settings.StableBoardDurationMilliseconds,
+                    MoveAnimationStableDurationMilliseconds,
                     _board);
                 if (string.IsNullOrEmpty(candidates))
                 {
@@ -1022,7 +1000,7 @@ namespace ChessClicker
                 StatusChanged?.Invoke($"[Board detection] {detectionSummary}");
 
                 if (BoardImageStillMatchesTrackedPosition(currentBoard, isWhiteView) &&
-                    !HasUniqueMoveSupportedByObservedOccupancy(
+                    !HasUniqueLegalMoveSupportedByObservedOccupancy(
                         candidates, currentBoard, isWhiteView))
                 {
                     _scanner.ResetStateTracking(currentBoard);
@@ -1057,22 +1035,19 @@ namespace ChessClicker
                     continue;
 
                 _moveConfirmation.Cancel();
-                string? observedMove = ApplyDetectedMove(
-                    candidates, currentBoard, isWhiteView, out bool recoveredTurnMismatch);
+                string? observedMove =
+                    ApplyDetectedMove(candidates, currentBoard, isWhiteView);
                 if (observedMove == null && HasMultipleMoveCandidates(candidates))
                 {
-                    (observedMove, recoveredTurnMismatch) =
-                        await RetryAmbiguousMoveAfterAnimationAsync(
-                            candidates, bounds, isWhiteView, cancellationToken);
+                    observedMove = await RetryAmbiguousMoveAfterAnimationAsync(
+                        candidates, bounds, isWhiteView, cancellationToken);
                 }
 
                 if (observedMove != null)
                 {
                     NotifyBoardChanged();
                     StatusChanged?.Invoke(
-                        recoveredTurnMismatch
-                            ? $"[Move recovered] The board shows {observedMove}, not the expected engine move {move}; processed it despite the tracked turn mismatch."
-                            : $"[Move confirmed] The board shows {observedMove}, not the expected engine move {move}; tracked the displayed move.");
+                        $"[Move confirmed] The board shows {observedMove}, not the expected engine move {move}; tracked the displayed move.");
                     if (StopIfGameOver())
                         return;
                     if (continueGame && _automationActive && ShouldEngineMove(isWhiteView))
@@ -1155,6 +1130,11 @@ namespace ChessClicker
             => ChessSideSelection.ShouldEngineMove(
                 _settings.PlayMode, _settings.EngineSide, isWhiteView, _board.Turn);
 
+        private int MoveAnimationStableDurationMilliseconds =>
+            Math.Max(
+                _settings.StableBoardDurationMilliseconds,
+                _settings.AmbiguousMoveStableDurationMilliseconds);
+
         private void ReportTroubleshooting(string operation, string error)
         {
             StatusChanged?.Invoke(
@@ -1173,13 +1153,13 @@ namespace ChessClicker
                     boardImage, _board, isWhiteView,
                     out IReadOnlySet<string> observedOccupiedSquares))
             {
-                occupancyMove = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+                occupancyMove = BoardMoveDetector.FindUniqueLegalMoveMatchingOccupiedSquares(
                     [pendingMove], _board, observedOccupiedSquares);
             }
 
             if (!_moveConfirmation.TryConfirmStable(
                     occupancyMove,
-                    TimeSpan.FromMilliseconds(_settings.StableBoardDurationMilliseconds),
+                    TimeSpan.FromMilliseconds(MoveAnimationStableDurationMilliseconds),
                     DateTimeOffset.UtcNow,
                     out string? confirmedMove) ||
                 confirmedMove == null)
@@ -1235,20 +1215,19 @@ namespace ChessClicker
             return true;
         }
 
-        private (string? Move, bool RecoveredTurnMismatch)
-            TryAdaptiveBrightnessReanalysis(Bitmap boardImage, bool isWhiteView)
+        private string? TryAdaptiveBrightnessReanalysis(Bitmap boardImage, bool isWhiteView)
         {
             if (_synchronizedBoardBrightness == null)
-                return (null, false);
+                return null;
 
             int[,] currentBrightness = _scanner.ExtractGridBrightness(boardImage);
             if (BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView))
-                return (null, false);
+                return null;
 
             if (!PieceAppearanceImageSampler.TryExtractOccupiedSquares(
                     boardImage, _board, isWhiteView,
                     out IReadOnlySet<string> observedOccupiedSquares))
-                return (null, false);
+                return null;
 
             int preferredThreshold =
                 _adaptiveBrightnessThreshold ?? _settings.BrightnessThreshold;
@@ -1272,18 +1251,13 @@ namespace ChessClicker
                     continue;
 
                 string[] moveCandidates = candidates.Split('|', StringSplitOptions.RemoveEmptyEntries);
-                string? move = BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+                string? move = BoardMoveDetector.FindUniqueLegalMoveMatchingOccupiedSquares(
                     moveCandidates, _board, observedOccupiedSquares);
-                move ??= BoardMoveDetector.FindUniqueLegalObservedMoveWithinSquareTolerance(
+                move ??= BoardMoveDetector.FindUniqueLegalMoveWithinSquareTolerance(
                     moveCandidates, _board, observedOccupiedSquares,
                     maximumSquareDifferences: 4);
-                move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingPosition(
+                move ??= BoardMoveDetector.FindUniqueLegalMoveMatchingPosition(
                     _board, observedOccupiedSquares);
-                move ??= BoardMoveDetector.FindUniqueObservedMoveSupportedByOccupiedEndpoints(
-                    moveCandidates, _board, observedOccupiedSquares);
-                move ??= BoardMoveDetector.FindUniqueObservedMoveWithinSquareTolerance(
-                    moveCandidates, _board, observedOccupiedSquares,
-                    maximumSquareDifferences: 4);
                 if (move == null)
                     continue;
 
@@ -1295,9 +1269,9 @@ namespace ChessClicker
             {
                 StatusChanged?.Invoke(
                     matches.Count == 0
-                        ? "[Brightness recalibration] Reanalysis found no unique occupancy-supported move at alternate thresholds."
+                        ? "[Brightness recalibration] Reanalysis found no unique legal move supported by occupancy at alternate thresholds."
                         : "[Brightness recalibration] Reanalysis found conflicting moves at alternate thresholds; tracked position was left unchanged.");
-                return (null, false);
+                return null;
             }
 
             KeyValuePair<string, (int Threshold, string Candidates)> match =
@@ -1306,53 +1280,65 @@ namespace ChessClicker
             string? appliedMove = ApplyDetectedMove(
                 match.Value.Candidates,
                 boardImage,
-                isWhiteView,
-                out bool recoveredTurnMismatch);
+                isWhiteView);
 
             if (appliedMove == null)
-                return (null, false);
+                return null;
 
             StatusChanged?.Invoke(
                 $"[Brightness recalibration] Threshold calibrated to {_adaptiveBrightnessThreshold.Value}; reanalyzed stable board and detected {appliedMove}.");
             _scanner.ResetStateTracking(boardImage);
-            return (appliedMove, recoveredTurnMismatch);
+            return appliedMove;
         }
 
         private string? ApplyDetectedMove(
             string candidates,
             Bitmap boardImage,
-            bool isWhiteView,
-            out bool processedPossibleLegalTurn)
+            bool isWhiteView)
         {
-            processedPossibleLegalTurn = false;
             string[] moves = candidates.Split('|', StringSplitOptions.RemoveEmptyEntries);
             if (!PieceAppearanceImageSampler.TryExtractOccupiedSquares(
                     boardImage, _board, isWhiteView,
                     out IReadOnlySet<string> observedOccupiedSquares))
                 return null;
 
-            string? move = BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+            string? move = BoardMoveDetector.FindUniqueLegalMoveMatchingOccupiedSquares(
                 moves, _board, observedOccupiedSquares);
-            move ??= BoardMoveDetector.FindUniqueLegalObservedMoveWithinSquareTolerance(
-                moves, _board, observedOccupiedSquares,
-                maximumSquareDifferences: 4);
-            move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingCandidatesWithinTolerance(
-                moves, _board, observedOccupiedSquares,
-                maximumSquareDifferences: 4);
-            move ??= BoardMoveDetector.FindUniqueObservedMoveMatchingPosition(
+            move ??= BoardMoveDetector.FindUniqueLegalMoveMatchingPosition(
                 _board, observedOccupiedSquares);
-            move ??= BoardMoveDetector.FindUniqueObservedMoveWithinSquareTolerance(
-                moves, _board, observedOccupiedSquares,
-                maximumSquareDifferences: 4);
-            move ??= BoardMoveDetector.FindUniqueObservedMoveSupportedByOccupiedEndpoints(
-                moves, _board, observedOccupiedSquares);
             if (move == null)
-                return null;
+            {
+                IReadOnlyList<string>? sequence =
+                    BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
+                        _board, observedOccupiedSquares,
+                        requiredFirstMove: null,
+                        maximumSquareDifferences: 4);
+                if (sequence is { Count: 2 })
+                {
+                    ChessBoard verifiedPosition = new(_board.GenerateFen());
+                    if (!verifiedPosition.MakeMove(sequence[0]) ||
+                        !verifiedPosition.MakeMove(sequence[1]) ||
+                        !_board.MakeMove(sequence[0]) ||
+                        !_board.MakeMove(sequence[1]))
+                        throw new InvalidOperationException(
+                            $"The detected move sequence {sequence[0]}, {sequence[1]} could not be applied.");
 
-            char movingPiece = _board.GetPieceAt(move[..2]);
-            processedPossibleLegalTurn =
-                char.IsUpper(movingPiece) != string.Equals(_board.Turn, "white", StringComparison.Ordinal);
-            if (!_board.MakeCustomObservedMove(move, observedOccupiedSquares))
+                    _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+                    RememberSynchronizedBoard(boardImage);
+                    return $"{sequence[0]} then {sequence[1]}";
+                }
+
+                move ??= BoardMoveDetector.FindUniqueLegalMoveWithinSquareTolerance(
+                    moves, _board, observedOccupiedSquares,
+                    maximumSquareDifferences: 4);
+                move ??= BoardMoveDetector.FindUniqueLegalMoveMatchingPositionWithinTolerance(
+                    _board, observedOccupiedSquares,
+                    maximumSquareDifferences: 4);
+                if (move == null)
+                    return null;
+            }
+
+            if (!_board.MakeMove(move))
                 return null;
 
             _lastIdlePositionAudit = DateTimeOffset.UtcNow;
@@ -1396,16 +1382,18 @@ namespace ChessClicker
                 return false;
             }
 
-            string? move = BoardMoveDetector.FindUniqueObservedMoveMatchingPosition(
-                _board, observedOccupiedSquares);
+            string? move = BoardMoveDetector.FindUniqueLegalMoveMatchingPosition(
+                _board, observedOccupiedSquares) ??
+                BoardMoveDetector.FindUniqueLegalMoveMatchingPositionWithinTolerance(
+                    _board, observedOccupiedSquares, maximumSquareDifferences: 4);
             if (move == null)
             {
                 StatusChanged?.Invoke(
-                    "[Idle audit] Board differs from the tracked position, but no unique single piece relocation explains it. The tracked position was not changed.");
+                    "[Idle audit] Board differs from the tracked position, but no unique legal move explains it. The tracked position was not changed.");
                 return false;
             }
 
-            if (!_board.MakeCustomObservedMove(move, observedOccupiedSquares))
+            if (!_board.MakeMove(move))
                 throw new InvalidOperationException(
                     $"The unique idle-audit move {move} could not be applied to the tracked position.");
 
@@ -1439,7 +1427,7 @@ namespace ChessClicker
             string[] moves = candidates.Split('|', StringSplitOptions.RemoveEmptyEntries);
             return $"Tracked turn: {_board.Turn}; bottom: {(isWhiteView ? "White" : "Black")}; " +
                 $"changed screen cells: {FormatDetectedSquares(detectedSquares, isWhiteView)}; " +
-                $"changed cells generated {FormatMoveList(moves)} move candidates; candidates are resolved from piece occupancy, not chess legality.";
+                $"changed cells generated {FormatMoveList(moves)} move candidates; moves are accepted only when legal for the tracked side to move and supported by stable piece occupancy.";
         }
 
         private static string FormatDetectedSquares(
@@ -1491,7 +1479,7 @@ namespace ChessClicker
                 maximumSquareDifferences: 2);
         }
 
-        private bool HasUniqueMoveSupportedByObservedOccupancy(
+        private bool HasUniqueLegalMoveSupportedByObservedOccupancy(
             string candidates,
             Bitmap boardImage,
             bool isWhiteView)
@@ -1502,9 +1490,9 @@ namespace ChessClicker
                 return false;
 
             string[] moves = candidates.Split('|', StringSplitOptions.RemoveEmptyEntries);
-            if (BoardMoveDetector.FindUniqueObservedMoveMatchingOccupiedSquares(
+            if (BoardMoveDetector.FindUniqueLegalMoveMatchingOccupiedSquares(
                     moves, _board, observedOccupiedSquares) != null ||
-                BoardMoveDetector.FindUniqueObservedMoveSupportedByOccupiedEndpoints(
+                BoardMoveDetector.FindUniqueLegalMoveSupportedByObservedEndpoints(
                     moves, _board, observedOccupiedSquares) != null)
                 return true;
 

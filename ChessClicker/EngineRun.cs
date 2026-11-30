@@ -12,12 +12,134 @@ using System.Threading.Tasks;
 
 namespace ChessClicker
 {
+    public sealed record StockfishRelease(string TagName, string AssetName, string DownloadUrl)
+    {
+        public override string ToString() => TagName;
+    }
+
     public class EngineRun
     {
         private const string EngineReleaseUrl = "https://api.github.com/repos/official-stockfish/Stockfish/releases/latest";
+        private const string EngineReleasesUrl = "https://api.github.com/repos/official-stockfish/Stockfish/releases?per_page=100";
         private const string EngineFolderName = "StockfishEngine";
+        private static readonly HttpClient ReleaseClient = CreateReleaseClient();
 
         public Action<string>? Log { get; set; }
+
+        public async Task<IReadOnlyList<StockfishRelease>> GetAvailableStockfishReleasesAsync(
+            CancellationToken cancellationToken = default)
+        {
+            using HttpResponseMessage response = await ReleaseClient.GetAsync(
+                EngineReleasesUrl,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            await using Stream responseStream =
+                await response.Content.ReadAsStreamAsync(cancellationToken);
+            using JsonDocument releases = await JsonDocument.ParseAsync(
+                responseStream, cancellationToken: cancellationToken);
+            if (releases.RootElement.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Stockfish release information has an invalid format.");
+
+            List<StockfishRelease> availableReleases = new();
+            foreach (JsonElement release in releases.RootElement.EnumerateArray())
+            {
+                if (release.GetProperty("prerelease").GetBoolean())
+                    continue;
+
+                string tagName = release.GetProperty("tag_name").GetString()
+                    ?? throw new InvalidDataException("A Stockfish release is missing its version tag.");
+                if (!IsSafeReleaseTag(tagName))
+                    continue;
+
+                JsonElement? asset = FindWindowsX64Archive(release.GetProperty("assets"));
+                if (asset == null)
+                    continue;
+
+                string assetName = asset.Value.GetProperty("name").GetString()
+                    ?? throw new InvalidDataException($"Stockfish release {tagName} has an unnamed archive.");
+                string downloadUrl = asset.Value.GetProperty("browser_download_url").GetString()
+                    ?? throw new InvalidDataException($"Stockfish release {tagName} has no download URL.");
+                availableReleases.Add(new StockfishRelease(tagName, assetName, downloadUrl));
+            }
+
+            if (availableReleases.Count == 0)
+                throw new FileNotFoundException("No stable Windows x64 Stockfish releases were found.");
+
+            return availableReleases;
+        }
+
+        public async Task<string> DownloadStockfishReleaseAsync(
+            StockfishRelease release,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(release);
+            if (!IsSafeReleaseTag(release.TagName))
+                throw new ArgumentException("The Stockfish release tag is invalid.", nameof(release));
+            if (!Uri.TryCreate(release.DownloadUrl, UriKind.Absolute, out Uri? downloadUri) ||
+                downloadUri.Scheme != Uri.UriSchemeHttps ||
+                downloadUri.Host != "github.com" ||
+                !downloadUri.AbsolutePath.StartsWith(
+                    "/official-stockfish/Stockfish/releases/download/",
+                    StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("The Stockfish archive URL is not an official release URL.", nameof(release));
+
+            string localDataDirectory =
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(localDataDirectory))
+                throw new InvalidOperationException("The local application-data directory is unavailable.");
+
+            string engineRoot = Path.Combine(localDataDirectory, "ChessClicker", EngineFolderName);
+            Directory.CreateDirectory(engineRoot);
+            string installDirectory = Path.Combine(engineRoot, release.TagName);
+            if (Directory.Exists(installDirectory))
+            {
+                string? cachedExecutable = FindStockfishExecutable(installDirectory);
+                if (cachedExecutable != null)
+                    return cachedExecutable;
+
+                throw new InvalidDataException(
+                    $"The Stockfish {release.TagName} installation folder exists but contains no executable.");
+            }
+
+            string stagingDirectory = Path.Combine(engineRoot, $".download-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(stagingDirectory);
+            try
+            {
+                string archivePath = Path.Combine(stagingDirectory, "stockfish.zip");
+                using (HttpResponseMessage response = await ReleaseClient.GetAsync(
+                           downloadUri,
+                           HttpCompletionOption.ResponseHeadersRead,
+                           cancellationToken))
+                {
+                    response.EnsureSuccessStatusCode();
+                    await using Stream downloadStream =
+                        await response.Content.ReadAsStreamAsync(cancellationToken);
+                    await using FileStream archiveFile = new(
+                        archivePath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                    await downloadStream.CopyToAsync(archiveFile, cancellationToken);
+                }
+
+                string extractedDirectory = Path.Combine(stagingDirectory, "extracted");
+                Directory.CreateDirectory(extractedDirectory);
+                ZipFile.ExtractToDirectory(archivePath, extractedDirectory);
+                string? extractedExecutable = FindStockfishExecutable(extractedDirectory);
+                if (extractedExecutable == null)
+                    throw new FileNotFoundException(
+                        $"The Stockfish {release.TagName} archive contains no Windows executable.");
+
+                string relativeExecutablePath =
+                    Path.GetRelativePath(extractedDirectory, extractedExecutable);
+                Directory.Move(extractedDirectory, installDirectory);
+                return Path.Combine(installDirectory, relativeExecutablePath);
+            }
+            finally
+            {
+                if (Directory.Exists(stagingDirectory))
+                    Directory.Delete(stagingDirectory, recursive: true);
+            }
+        }
 
         public async Task<string> EnsureEngineInstalledAsync(string configuredPath = "")
         {
@@ -46,16 +168,7 @@ namespace ChessClicker
                 using JsonDocument release = await JsonDocument.ParseAsync(
                     await client.GetStreamAsync(EngineReleaseUrl));
                 JsonElement assets = release.RootElement.GetProperty("assets");
-                JsonElement? asset = assets.EnumerateArray()
-                    .Where(item => item.GetProperty("name").GetString() is string name &&
-                                   name.Contains("windows", StringComparison.OrdinalIgnoreCase) &&
-                                   (name.Contains("x86-64", StringComparison.OrdinalIgnoreCase) ||
-                                    name.Contains("x64", StringComparison.OrdinalIgnoreCase)) &&
-                                   name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                    .OrderBy(item => item.GetProperty("name").GetString()!
-                        .Contains("avx2", StringComparison.OrdinalIgnoreCase))
-                    .Cast<JsonElement?>()
-                    .FirstOrDefault();
+                JsonElement? asset = FindWindowsX64Archive(assets);
 
                 if (asset == null)
                     throw new FileNotFoundException("No Windows x64 Stockfish archive was found in the latest release.");
@@ -81,6 +194,71 @@ namespace ChessClicker
             return installedExe ?? throw new FileNotFoundException(
                 "Stockfish binary was not found in the downloaded archive.");
         }
+
+        private static HttpClient CreateReleaseClient()
+        {
+            HttpClient client = new();
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ChessClicker/1.0");
+            return client;
+        }
+
+        private static JsonElement? FindWindowsX64Archive(JsonElement assets)
+        {
+            JsonElement[] windowsX64Archives = assets.EnumerateArray()
+                .Where(item => IsWindowsX64Archive(item.GetProperty("name").GetString()))
+                .ToArray();
+            string? selectedAssetName = SelectPreferredWindowsX64AssetName(
+                windowsX64Archives.Select(item => item.GetProperty("name").GetString()!));
+            return windowsX64Archives
+                .Where(item => string.Equals(
+                    item.GetProperty("name").GetString(),
+                    selectedAssetName,
+                    StringComparison.OrdinalIgnoreCase))
+                .Cast<JsonElement?>()
+                .FirstOrDefault();
+        }
+
+        internal static string? SelectPreferredWindowsX64AssetName(IEnumerable<string> assetNames) =>
+            assetNames
+                .Where(IsWindowsX64Archive)
+                .OrderBy(GetWindowsX64AssetPreference)
+                .FirstOrDefault();
+
+        private static bool IsWindowsX64Archive(string? name) =>
+            name != null &&
+            name.Contains("windows", StringComparison.OrdinalIgnoreCase) &&
+            (name.Contains("x86-64", StringComparison.OrdinalIgnoreCase) ||
+             name.Contains("x64", StringComparison.OrdinalIgnoreCase)) &&
+            name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+        private static int GetWindowsX64AssetPreference(string name)
+        {
+            if (name.Contains("universal", StringComparison.OrdinalIgnoreCase))
+                return 0;
+            if (string.Equals(name, "stockfish-windows-x86-64.zip", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name, "stockfish-windows-x64.zip", StringComparison.OrdinalIgnoreCase))
+                return 1;
+            if (name.Contains("sse41-popcnt", StringComparison.OrdinalIgnoreCase))
+                return 2;
+            if (name.Contains("bmi2", StringComparison.OrdinalIgnoreCase))
+                return 3;
+            if (name.Contains("avx2", StringComparison.OrdinalIgnoreCase))
+                return 4;
+            if (name.Contains("avx512", StringComparison.OrdinalIgnoreCase))
+                return 5;
+            return 6;
+        }
+
+        private static string? FindStockfishExecutable(string directory) =>
+            Directory.GetFiles(directory, "stockfish*.exe", SearchOption.AllDirectories)
+                .FirstOrDefault();
+
+        private static bool IsSafeReleaseTag(string tagName) =>
+            !string.IsNullOrWhiteSpace(tagName) &&
+            tagName != "." &&
+            tagName != ".." &&
+            tagName.All(character =>
+                char.IsAsciiLetterOrDigit(character) || character is '.' or '-' or '_');
 
         public string GetBestMove(string enginePath, string fen, int moveTimeMs = 1000, int skillLevel = 20) =>
             GetBestMoveAsync(enginePath, fen, moveTimeMs, skillLevel).GetAwaiter().GetResult();
