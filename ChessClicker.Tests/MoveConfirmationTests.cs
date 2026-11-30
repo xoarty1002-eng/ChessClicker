@@ -19,6 +19,46 @@ public sealed class MoveConfirmationTests
     }
 
     [Fact]
+    public void ConfirmsExpectedMoveOnlyAfterStableOccupancyObservations()
+    {
+        var confirmation = new MoveConfirmation();
+        confirmation.Expect("e4d5");
+        DateTimeOffset observedAt = DateTimeOffset.UtcNow;
+
+        Assert.False(confirmation.TryConfirmStable(
+            "e4d5", TimeSpan.FromMilliseconds(500), observedAt, out _));
+        Assert.False(confirmation.TryConfirmStable(
+            "e4d5", TimeSpan.FromMilliseconds(500),
+            observedAt.AddMilliseconds(499), out _));
+        Assert.True(confirmation.TryConfirmStable(
+            "e4d5", TimeSpan.FromMilliseconds(500),
+            observedAt.AddMilliseconds(500), out string? confirmedMove));
+
+        Assert.Equal("e4d5", confirmedMove);
+        Assert.Null(confirmation.PendingMove);
+    }
+
+    [Fact]
+    public void RestartsStableConfirmationAfterAnOccupancyMismatch()
+    {
+        var confirmation = new MoveConfirmation();
+        confirmation.Expect("e4d5");
+        DateTimeOffset observedAt = DateTimeOffset.UtcNow;
+
+        Assert.False(confirmation.TryConfirmStable(
+            "e4d5", TimeSpan.FromMilliseconds(500), observedAt, out _));
+        Assert.False(confirmation.TryConfirmStable(
+            "d7d5", TimeSpan.FromMilliseconds(500),
+            observedAt.AddMilliseconds(400), out _));
+        Assert.False(confirmation.TryConfirmStable(
+            "e4d5", TimeSpan.FromMilliseconds(500),
+            observedAt.AddMilliseconds(500), out _));
+        Assert.True(confirmation.TryConfirmStable(
+            "e4d5", TimeSpan.FromMilliseconds(500),
+            observedAt.AddMilliseconds(1000), out _));
+    }
+
+    [Fact]
     public void DoesNotConfirmAnUnrelatedBoardChange()
     {
         var confirmation = new MoveConfirmation();

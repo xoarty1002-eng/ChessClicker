@@ -149,6 +149,9 @@ namespace ChessClicker
                     return;
                 }
 
+                if (_moveConfirmation.HasStableObservation)
+                    return;
+
                 if (pendingMove != null)
                     _moveConfirmation.Cancel();
                 string? move = ApplyDetectedMove(
@@ -389,6 +392,39 @@ namespace ChessClicker
                     _board);
                 if (string.IsNullOrEmpty(candidates))
                 {
+                    if (_moveConfirmation.PendingMove is string pendingEngineMove)
+                    {
+                        if (ConfirmEngineMove(boardImage, isWhiteView))
+                        {
+                            NotifyBoardChanged();
+                            StatusChanged?.Invoke(
+                                $"[Move confirmed] {pendingEngineMove} was detected from full-board piece occupancy.");
+                            if (StopIfGameOver())
+                                return;
+                            if (ShouldEngineMove(isWhiteView))
+                                await RequestEngineMoveCoreAsync(
+                                    bounds, isWhiteView, cancellationToken);
+                            return;
+                        }
+
+                        if (ConfirmEngineMoveAndOpponentReply(
+                                boardImage, isWhiteView, out string? recoveredOpponentMove))
+                        {
+                            NotifyBoardChanged();
+                            StatusChanged?.Invoke(
+                                $"[Move recovered] Confirmed {pendingEngineMove}, then detected opponent reply {recoveredOpponentMove}; {_board.Turn} to move.");
+                            if (StopIfGameOver())
+                                return;
+                            if (ShouldEngineMove(isWhiteView))
+                                await RequestEngineMoveCoreAsync(
+                                    bounds, isWhiteView, cancellationToken);
+                            return;
+                        }
+
+                        if (_moveConfirmation.HasStableObservation)
+                            return;
+                    }
+
                     if (detectedSquares.Count > 0)
                     {
                         string? occupancyDetectedMove = ApplyDetectedMove(
@@ -471,6 +507,9 @@ namespace ChessClicker
                                 await RequestEngineMoveCoreAsync(bounds, isWhiteView, cancellationToken);
                             return;
                         }
+
+                        if (_moveConfirmation.HasStableObservation)
+                            return;
 
                         _scanner.ResetStateTracking(boardImage);
                         _moveConfirmation.Cancel();
@@ -1014,6 +1053,9 @@ namespace ChessClicker
                     return;
                 }
 
+                if (_moveConfirmation.HasStableObservation)
+                    continue;
+
                 _moveConfirmation.Cancel();
                 string? observedMove = ApplyDetectedMove(
                     candidates, currentBoard, isWhiteView, out bool recoveredTurnMismatch);
@@ -1123,21 +1165,23 @@ namespace ChessClicker
             Bitmap boardImage,
             bool isWhiteView)
         {
-            if (_moveConfirmation.PendingMove is not string pendingMove ||
-                !PieceAppearanceImageSampler.TryExtractOccupiedSquares(
-                    boardImage, _board, isWhiteView,
-                    out IReadOnlySet<string> observedOccupiedSquares))
+            if (_moveConfirmation.PendingMove is not string pendingMove)
                 return false;
 
-            string? occupancyMove = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
-                [pendingMove], _board, observedOccupiedSquares);
-            bool clearPendingEndpoints =
-                !observedOccupiedSquares.Contains(pendingMove[..2]) &&
-                observedOccupiedSquares.Contains(pendingMove.Substring(2, 2));
-            if ((!string.Equals(
-                    occupancyMove, pendingMove, StringComparison.OrdinalIgnoreCase) &&
-                !clearPendingEndpoints) ||
-                !_moveConfirmation.TryConfirm(pendingMove[..4], out string? confirmedMove) ||
+            string? occupancyMove = null;
+            if (PieceAppearanceImageSampler.TryExtractOccupiedSquares(
+                    boardImage, _board, isWhiteView,
+                    out IReadOnlySet<string> observedOccupiedSquares))
+            {
+                occupancyMove = BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+                    [pendingMove], _board, observedOccupiedSquares);
+            }
+
+            if (!_moveConfirmation.TryConfirmStable(
+                    occupancyMove,
+                    TimeSpan.FromMilliseconds(_settings.StableBoardDurationMilliseconds),
+                    DateTimeOffset.UtcNow,
+                    out string? confirmedMove) ||
                 confirmedMove == null)
                 return false;
 

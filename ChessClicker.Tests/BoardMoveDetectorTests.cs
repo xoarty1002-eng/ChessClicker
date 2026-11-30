@@ -354,6 +354,20 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void CaptureOccupancyCanMatchWhileCapturedPieceStillAppearsOnDestination()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 2");
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(trackedPosition);
+        observedOccupiedSquares.Remove("e4");
+
+        Assert.DoesNotContain("e4", observedOccupiedSquares);
+        Assert.Contains("d5", observedOccupiedSquares);
+        Assert.Equal("e4d5", BoardMoveDetector.FindUniqueMoveMatchingOccupiedSquares(
+            ["e4d5"], trackedPosition, observedOccupiedSquares));
+    }
+
+    [Fact]
     public void DoesNotReverseNf3WhenOnlyHighlightsMakeF3g1LookLikeALegalMove()
     {
         var trackedPosition = new ChessBoard(
