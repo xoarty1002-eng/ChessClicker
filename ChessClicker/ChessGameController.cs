@@ -1213,8 +1213,11 @@ namespace ChessClicker
                 return false;
 
             IReadOnlyList<string>? sequence =
-                BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPosition(
-                    _board, observedOccupiedSquares);
+                BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
+                    _board,
+                    observedOccupiedSquares,
+                    pendingMove,
+                    maximumSquareDifferences: 4);
             if (sequence is not { Count: 2 } ||
                 !string.Equals(
                     sequence[0][..4], pendingMove[..4], StringComparison.OrdinalIgnoreCase) ||

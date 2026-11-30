@@ -458,6 +458,63 @@ namespace ChessClicker
             return matchingSequence;
         }
 
+        public static IReadOnlyList<string>? FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
+            ChessBoard position,
+            IReadOnlySet<string> observedOccupiedSquares,
+            string requiredFirstMove,
+            int maximumSquareDifferences)
+        {
+            ArgumentNullException.ThrowIfNull(position);
+            ArgumentNullException.ThrowIfNull(observedOccupiedSquares);
+            ArgumentException.ThrowIfNullOrWhiteSpace(requiredFirstMove);
+            if (requiredFirstMove.Length is not (4 or 5))
+                throw new ArgumentException("Moves must use UCI notation.", nameof(requiredFirstMove));
+            if (maximumSquareDifferences < 0)
+                throw new ArgumentOutOfRangeException(nameof(maximumSquareDifferences));
+
+            string startingFen = position.GenerateFen();
+            string requiredMove = requiredFirstMove.ToLowerInvariant();
+            if (observedOccupiedSquares.Contains(requiredMove[..2]) ||
+                !observedOccupiedSquares.Contains(requiredMove[2..4]))
+                return null;
+
+            ChessBoard afterFirstMove = new(startingFen);
+            if (!afterFirstMove.MakeMove(requiredMove))
+                return null;
+
+            IReadOnlyList<string>? matchingSequence = null;
+            int minimumDifferences = int.MaxValue;
+            foreach (string secondMove in GetLegalMoves(afterFirstMove))
+            {
+                if (observedOccupiedSquares.Contains(secondMove[..2]) ||
+                    !observedOccupiedSquares.Contains(secondMove[2..4]))
+                    continue;
+
+                ChessBoard afterSecondMove = new(afterFirstMove.GenerateFen());
+                if (!afterSecondMove.MakeMove(secondMove))
+                    continue;
+
+                HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(afterSecondMove);
+                int differences =
+                    expectedOccupiedSquares.Count(square => !observedOccupiedSquares.Contains(square)) +
+                    observedOccupiedSquares.Count(square => !expectedOccupiedSquares.Contains(square));
+                if (differences > maximumSquareDifferences)
+                    continue;
+
+                if (differences < minimumDifferences)
+                {
+                    minimumDifferences = differences;
+                    matchingSequence = [requiredMove, secondMove];
+                }
+                else if (differences == minimumDifferences)
+                {
+                    matchingSequence = null;
+                }
+            }
+
+            return matchingSequence;
+        }
+
         public static string? FindUniqueCheckmatingMove(
             IEnumerable<string> candidates,
             ChessBoard position)

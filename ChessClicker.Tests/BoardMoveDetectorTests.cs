@@ -637,6 +637,39 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void RecoversExpectedEngineMoveAndReplyDespiteOccupancyArtifacts()
+    {
+        var trackedPosition = new ChessBoard(ChessBoard.StandardStartingFen);
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        var afterEngineMove = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(afterEngineMove.MakeMove("e2e4"));
+        Assert.Null(BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
+            trackedPosition,
+            GetOccupiedSquares(afterEngineMove),
+            "e2e4",
+            maximumSquareDifferences: 4));
+
+        Assert.True(displayedPosition.MakeMove("e2e4"));
+        Assert.True(displayedPosition.MakeMove("g8f6"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        observedOccupiedSquares.Add("g7");
+
+        IReadOnlyList<string>? recoveredSequence =
+            BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
+                trackedPosition,
+                observedOccupiedSquares,
+                "e2e4",
+                maximumSquareDifferences: 4);
+
+        Assert.Equal(new[] { "e2e4", "g8f6" }, recoveredSequence);
+        Assert.Null(BoardMoveDetector.FindUniqueTwoPlySequenceMatchingPositionWithinTolerance(
+            trackedPosition,
+            observedOccupiedSquares,
+            "d2d4",
+            maximumSquareDifferences: 4));
+    }
+
+    [Fact]
     public void DoesNotGuessWhenNoCandidateMatchesTheObservedOccupancy()
     {
         var position = new ChessBoard(ChessBoard.StandardStartingFen);
