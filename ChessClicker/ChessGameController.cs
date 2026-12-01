@@ -467,7 +467,8 @@ namespace ChessClicker
                 {
                     _scanner.ResetStateTracking(boardImage);
                     StatusChanged?.Invoke(
-                        "[Move ignored] Square highlights changed, but piece occupancy still matches the tracked position.");
+                        $"[Move ignored] Square highlights changed, but piece occupancy still matches the tracked position.{Environment.NewLine}" +
+                        FormatBrightnessDiagnostics(boardImage));
                     return;
                 }
 

@@ -70,8 +70,8 @@ public sealed class BoardBrightnessAnalyzerTests
         string report = BoardBrightnessAnalyzer.FormatChangeDiagnostics(current, previous, threshold: 18);
 
         Assert.Contains("cropped cell-interior brightness only; median delta=20.0; threshold=18", report);
-        Assert.Contains("a8=100->140 (delta +40; adjusted +20.0)*", report);
-        Assert.Contains("h1=100->120 (delta +20; adjusted 0.0)", report);
+        Assert.Contains("a8=100->140 (change +40.0%; delta +40; adjusted +20.0)*", report);
+        Assert.Contains("h1=100->120 (change +20.0%; delta +20; adjusted 0.0)", report);
         Assert.Equal(64, report.Split("delta ", StringSplitOptions.None).Length - 1);
     }
 

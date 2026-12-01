@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace ChessClicker
@@ -137,9 +138,13 @@ namespace ChessClicker
                 int after = current[rank, file];
                 int delta = after - before;
                 double adjustedDelta = delta - medianDelta;
+                  string percentChange = before == 0
+                      ? (after == 0 ? "0.0%" : "n/a")
+                      : $"{(delta * 100.0 / before).ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture)}%";
                 string changed = Math.Abs(adjustedDelta) > threshold ? "*" : "";
-                return $"{(char)('a' + file)}{8 - rank}={before}->{after} " +
-                       $"(delta {delta:+0;-0;0}; adjusted {adjustedDelta:+0.0;-0.0;0.0}){changed}";
+                  return $"{(char)('a' + file)}{8 - rank}={before}->{after} " +
+                      $"(change {percentChange}; delta {delta:+0;-0;0}; " +
+                      $"adjusted {adjustedDelta:+0.0;-0.0;0.0}){changed}";
             });
             return report.ToString();
         }
