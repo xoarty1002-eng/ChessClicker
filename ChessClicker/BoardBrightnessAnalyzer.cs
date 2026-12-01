@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace ChessClicker
 {
@@ -73,6 +74,42 @@ namespace ChessClicker
             }
 
             return changedSquares;
+        }
+
+        public static string FormatGridChanges(int[,] current, int[,]? previous = null)
+        {
+            ValidateGrid(current, nameof(current));
+            if (previous is not null)
+                ValidateGrid(previous, nameof(previous));
+
+            StringBuilder report = new();
+            report.AppendLine(previous is null
+                ? "[Brightness cells] current values (a8 to h1):"
+                : "[Brightness cells] previous -> current (delta):");
+            for (int rank = 0; rank < 8; rank++)
+            {
+                for (int file = 0; file < 8; file++)
+                {
+                    string square = $"{(char)('a' + file)}{8 - rank}";
+                    if (previous is null)
+                    {
+                        report.Append($"{square}={current[rank, file]}");
+                    }
+                    else
+                    {
+                        int before = previous[rank, file];
+                        int after = current[rank, file];
+                        int delta = after - before;
+                        report.Append($"{square}={before}->{after} ({delta:+#;-#;0})");
+                    }
+
+                    if (file < 7)
+                        report.Append(" | ");
+                }
+                if (rank < 7)
+                    report.AppendLine();
+            }
+            return report.ToString();
         }
 
         public static IReadOnlyList<int> CreateAdaptiveThresholds(int preferredThreshold)

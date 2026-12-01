@@ -20,6 +20,7 @@ namespace ChessClicker
         private DateTimeOffset _lastIdlePositionAudit;
         private string? _pendingFromSquare;
         private bool? _lastDetectedWhiteView;
+        private string? _lastSynchronizedBrightnessDebug;
         private ChessClickerSettings _settings = ChessClickerSettings.Default;
         private string? _pendingClickedMove;
         private DateTimeOffset _pendingClickedMoveAt;
@@ -96,9 +97,14 @@ namespace ChessClicker
         public void ResetBoardTracking(Bitmap boardImage, bool positionVerified = false)
         {
             _scanner.ResetStateTracking(boardImage);
+            int[,]? previousBrightness = _synchronizedBoardBrightness;
             _synchronizedBoardBrightness = positionVerified
                 ? _scanner.ExtractGridBrightness(boardImage)
                 : null;
+            _lastSynchronizedBrightnessDebug = _synchronizedBoardBrightness is null
+                ? null
+                : BoardBrightnessAnalyzer.FormatGridChanges(
+                    _synchronizedBoardBrightness, previousBrightness);
         }
 
         public bool BoardImageMatchesTrackedPosition(Bitmap boardImage, bool isWhiteView)
@@ -212,6 +218,7 @@ namespace ChessClicker
 
             _board.CreateBoard(fen);
             _synchronizedBoardBrightness = null;
+            _lastSynchronizedBrightnessDebug = null;
             _pendingFromSquare = null;
             _pendingClickedMove = null;
             _moveConfirmation.Cancel();
@@ -1548,7 +1555,10 @@ namespace ChessClicker
 
         private void RememberSynchronizedBoard(Bitmap boardImage)
         {
-            _synchronizedBoardBrightness = _scanner.ExtractGridBrightness(boardImage);
+            int[,] currentBrightness = _scanner.ExtractGridBrightness(boardImage);
+            _lastSynchronizedBrightnessDebug = BoardBrightnessAnalyzer.FormatGridChanges(
+                currentBrightness, _synchronizedBoardBrightness);
+            _synchronizedBoardBrightness = currentBrightness;
         }
 
         private bool StopIfGameOver()
@@ -1557,9 +1567,12 @@ namespace ChessClicker
                 return false;
 
             StopAutomation();
-            StatusChanged?.Invoke(_board.Checkmate
+            string gameOverMessage = _board.Checkmate
                 ? "[Game over] Checkmate; Play stopped."
-                : "[Game over] Stalemate; Play stopped.");
+                : "[Game over] Stalemate; Play stopped.";
+            StatusChanged?.Invoke(
+                $"{gameOverMessage}{Environment.NewLine}" +
+                (_lastSynchronizedBrightnessDebug ?? "[Brightness cells] No verified board capture is available."));
             GameEnded?.Invoke();
             return true;
         }

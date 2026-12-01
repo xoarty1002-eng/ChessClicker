@@ -48,6 +48,19 @@ public sealed class BoardBrightnessAnalyzerTests
     }
 
     [Fact]
+    public void FormatsBrightnessChangesForEveryBoardCell()
+    {
+        int[,] previous = FilledGrid(100);
+        int[,] current = FilledGrid(110);
+
+        string report = BoardBrightnessAnalyzer.FormatGridChanges(current, previous);
+
+        Assert.Contains("a8=100->110 (+10)", report);
+        Assert.Contains("h1=100->110 (+10)", report);
+        Assert.Equal(9, report.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
+    }
+
+    [Fact]
     public void DoesNotIgnoreG8F6WhenItIsLegalForTheTrackedTurn()
     {
         var position = new ChessBoard(
