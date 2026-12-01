@@ -12,7 +12,7 @@ public sealed class ChessBoardObservedMoveTests
 
         Assert.False(board.MakeMove("e7e5"));
         Assert.True(board.MakeObservedMove("e7e5"));
-        Assert.Equal("white", board.Turn);
+        Assert.Equal("white", board.TurnSide);
         Assert.Contains("=== Player: white | Turn: white ===", board.GetDebugBoardString());
     }
 
@@ -21,7 +21,7 @@ public sealed class ChessBoardObservedMoveTests
     {
         var board = new ChessBoard("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
 
-        Assert.Equal("black", board.Turn);
+        Assert.Equal("black", board.TurnSide);
         Assert.True(board.ValidateMove(1, 3, 3, 3));
     }
 

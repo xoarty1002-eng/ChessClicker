@@ -45,7 +45,7 @@ public sealed class BoardMoveDetectorTests
     {
         var trackedPosition = new ChessBoard("4k3/3p4/8/8/8/8/8/4K3 w - - 0 1");
         var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
-        Assert.Equal("white", trackedPosition.Turn);
+        Assert.Equal("white", trackedPosition.TurnSide);
         Assert.False(trackedPosition.ValidateMove(1, 3, 2, 3));
         Assert.True(trackedPosition.ValidateMoveIgnoringTurn(1, 3, 2, 3));
         Assert.True(displayedPosition.MakeCustomObservedMove("d7d6"));
@@ -62,7 +62,7 @@ public sealed class BoardMoveDetectorTests
         Assert.Equal("d7d6", detectedMove);
         Assert.True(trackedPosition.MakeCustomObservedMove(detectedMove!, observedOccupiedSquares));
         Assert.Equal('p', trackedPosition.GetPieceAt("d6"));
-        Assert.Equal("white", trackedPosition.Turn);
+        Assert.Equal("white", trackedPosition.TurnSide);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class BoardMoveDetectorTests
 
         Assert.Equal("a7a6", detectedMove);
         Assert.True(position.MakeObservedMove(detectedMove!));
-        Assert.Equal("white", position.Turn);
+        Assert.Equal("white", position.TurnSide);
     }
 
     [Fact]
@@ -245,7 +245,7 @@ public sealed class BoardMoveDetectorTests
 
         Assert.Equal("e7e6", detectedMove);
         Assert.True(trackedPosition.MakeMove(detectedMove!));
-        Assert.Equal("white", trackedPosition.Turn);
+        Assert.Equal("white", trackedPosition.TurnSide);
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public sealed class BoardMoveDetectorTests
 
         Assert.Equal("e7e6", detectedMove);
         Assert.True(trackedPosition.MakeMove(detectedMove!));
-        Assert.Equal("white", trackedPosition.Turn);
+        Assert.Equal("white", trackedPosition.TurnSide);
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public sealed class BoardMoveDetectorTests
 
         Assert.Equal("a7a5", detectedMove);
         Assert.True(trackedPosition.MakeMove(detectedMove!));
-        Assert.Equal("white", trackedPosition.Turn);
+        Assert.Equal("white", trackedPosition.TurnSide);
     }
 
     [Fact]
@@ -433,7 +433,7 @@ public sealed class BoardMoveDetectorTests
 
         Assert.Equal("c7c5", detectedMove);
         Assert.True(trackedPosition.MakeObservedMove(detectedMove!));
-        Assert.Equal("white", trackedPosition.Turn);
+        Assert.Equal("white", trackedPosition.TurnSide);
     }
 
     [Fact]
@@ -478,7 +478,7 @@ public sealed class BoardMoveDetectorTests
 
         Assert.Equal("e2e4", detectedMove);
         Assert.True(trackedPosition.MakeMove(detectedMove!));
-        Assert.Equal("black", trackedPosition.Turn);
+        Assert.Equal("black", trackedPosition.TurnSide);
     }
 
     [Fact]
@@ -619,7 +619,7 @@ public sealed class BoardMoveDetectorTests
 
         Assert.Equal("e2e4", detectedMove);
         Assert.True(trackedPosition.MakeObservedMove(detectedMove!));
-        Assert.Equal("black", trackedPosition.Turn);
+        Assert.Equal("black", trackedPosition.TurnSide);
     }
 
     [Fact]
@@ -664,7 +664,7 @@ public sealed class BoardMoveDetectorTests
         Assert.Equal(new[] { "f1b5", "a7a6" }, recoveredSequence);
         Assert.True(trackedPosition.MakeMove(recoveredSequence![0]));
         Assert.True(trackedPosition.MakeMove(recoveredSequence[1]));
-        Assert.Equal("white", trackedPosition.Turn);
+        Assert.Equal("white", trackedPosition.TurnSide);
     }
 
     [Fact]

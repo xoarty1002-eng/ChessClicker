@@ -334,7 +334,7 @@ namespace ChessClicker
                 char candidatePiece = position.GetPieceAt(from);
                 bool candidateBelongsToSideToMove =
                     candidatePiece != ' ' &&
-                    char.IsUpper(candidatePiece) == string.Equals(position.Turn, "white", StringComparison.Ordinal);
+                    char.IsUpper(candidatePiece) == string.Equals(position.TurnSide, "white", StringComparison.Ordinal);
                 if (!candidateBelongsToSideToMove || from == to ||
                     observedOccupiedSquares.Contains(from) ||
                     !observedOccupiedSquares.Contains(to))
@@ -384,7 +384,7 @@ namespace ChessClicker
                 char candidatePiece = position.GetPieceAt(from);
                 bool candidateBelongsToSideToMove =
                     candidatePiece != ' ' &&
-                    char.IsUpper(candidatePiece) == string.Equals(position.Turn, "white", StringComparison.Ordinal);
+                    char.IsUpper(candidatePiece) == string.Equals(position.TurnSide, "white", StringComparison.Ordinal);
                 if (!candidateBelongsToSideToMove || from == to)
                     continue;
 
@@ -454,7 +454,7 @@ namespace ChessClicker
                     char piece = position.GetPieceAt(from);
                     bool pieceBelongsToSideToMove =
                         piece != ' ' &&
-                        char.IsUpper(piece) == string.Equals(position.Turn, "white", StringComparison.Ordinal);
+                        char.IsUpper(piece) == string.Equals(position.TurnSide, "white", StringComparison.Ordinal);
                     if (!pieceBelongsToSideToMove) continue;
 
                     for (char toFile = 'a'; toFile <= 'h'; toFile++)

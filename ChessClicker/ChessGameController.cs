@@ -141,7 +141,7 @@ namespace ChessClicker
                     _scanner.ResetStateTracking(boardImage);
                     NotifyBoardChanged();
                     StatusChanged?.Invoke(
-                        $"[Move recovered] Confirmed {pendingMove}, then detected opponent reply {recoveredOpponentMove}; {_board.Turn} to move.");
+                        $"[Move recovered] Confirmed {pendingMove}, then detected opponent reply {recoveredOpponentMove}; {_board.TurnSide} to move.");
                     if (StopIfGameOver())
                         return;
                     if (ShouldEngineMove(isWhiteView))
@@ -217,7 +217,7 @@ namespace ChessClicker
             _moveConfirmation.Cancel();
             _lastIdlePositionAudit = DateTimeOffset.UtcNow;
             NotifyBoardChanged();
-            StatusChanged?.Invoke($"[Position loaded] {_board.Turn} to move.");
+            StatusChanged?.Invoke($"[Position loaded] {_board.TurnSide} to move.");
             if (checkForGameOver)
                 StopIfGameOver();
         }
@@ -310,7 +310,7 @@ namespace ChessClicker
             _lastIdlePositionAudit = DateTimeOffset.UtcNow;
             NotifyBoardChanged();
             StatusChanged?.Invoke(
-                $"[Position reconstructed] Detected the opening move {inferredMove}; {_board.Turn} to move.");
+                $"[Position reconstructed] Detected the opening move {inferredMove}; {_board.TurnSide} to move.");
             StopIfGameOver();
             return true;
         }
@@ -402,7 +402,7 @@ namespace ChessClicker
                         {
                             NotifyBoardChanged();
                             StatusChanged?.Invoke(
-                                $"[Move recovered] Confirmed {pendingEngineMove}, then detected opponent reply {recoveredOpponentMove}; {_board.Turn} to move.");
+                                $"[Move recovered] Confirmed {pendingEngineMove}, then detected opponent reply {recoveredOpponentMove}; {_board.TurnSide} to move.");
                             if (StopIfGameOver())
                                 return;
                             if (ShouldEngineMove(isWhiteView))
@@ -433,7 +433,7 @@ namespace ChessClicker
                         }
 
                         StatusChanged?.Invoke(
-                            $"[Board detection] Tracked turn: {_board.Turn}; bottom: " +
+                            $"[Board detection] Tracked turn: {_board.TurnSide}; bottom: " +
                             $"{(isWhiteView ? "White" : "Black")}; changed screen cells: " +
                             $"{FormatDetectedSquares(detectedSquares, isWhiteView)}; " +
                             "no move candidates could be generated.");
@@ -476,7 +476,7 @@ namespace ChessClicker
                                 _settings.PlayMode,
                                 _settings.EngineSide,
                                 isWhiteView,
-                                _board.Turn))
+                                _board.TurnSide))
                             await RequestEngineMoveCoreAsync(
                                 bounds, isWhiteView, cancellationToken);
                     }
@@ -487,7 +487,7 @@ namespace ChessClicker
                         {
                             NotifyBoardChanged();
                             StatusChanged?.Invoke(
-                                $"[Move recovered] Confirmed {pendingMove}, then detected opponent reply {recoveredOpponentMove}; {_board.Turn} to move.");
+                                $"[Move recovered] Confirmed {pendingMove}, then detected opponent reply {recoveredOpponentMove}; {_board.TurnSide} to move.");
                             if (StopIfGameOver())
                                 return;
                             if (_automationActive && ShouldEngineMove(isWhiteView))
@@ -610,7 +610,7 @@ namespace ChessClicker
 
             if (!_board.MakeMove(move))
                 throw new InvalidOperationException(
-                    $"Move {move} is not legal in the tracked position {_board.Turn} to move.");
+                    $"Move {move} is not legal in the tracked position {_board.TurnSide} to move.");
 
             _lastIdlePositionAudit = DateTimeOffset.UtcNow;
             _pendingFromSquare = null;
@@ -619,7 +619,7 @@ namespace ChessClicker
             string mover = char.IsUpper(piece) ? "White" : "Black";
             NotifyBoardChanged();
             StatusChanged?.Invoke(
-                $"[Opponent move registered] {mover} played {move}; {_board.Turn} to move.");
+                $"[Opponent move registered] {mover} played {move}; {_board.TurnSide} to move.");
             StopIfGameOver();
             return move;
         }
@@ -652,7 +652,7 @@ namespace ChessClicker
                 bool engineIsWhite = ChessSideSelection.IsWhiteAtScreenSide(
                     isWhiteView, _settings.EngineSide);
                 StatusChanged?.Invoke(
-                    $"[Play] Waiting for {_board.Turn} to move; the engine controls " +
+                    $"[Play] Waiting for {_board.TurnSide} to move; the engine controls " +
                     $"{(engineIsWhite ? "White" : "Black")} ({_settings.EngineSide.ToLowerInvariant()}, " +
                     $"{(isWhiteView ? "White" : "Black")} at bottom).");
                 return;
@@ -660,7 +660,7 @@ namespace ChessClicker
 
             if (forceCurrentTurn)
                 StatusChanged?.Invoke(
-                    $"[Engine] Registering a move triggered a reply for {_board.Turn}, " +
+                    $"[Engine] Registering a move triggered a reply for {_board.TurnSide}, " +
                     "regardless of the configured engine side.");
 
             IsBusy = true;
@@ -892,15 +892,15 @@ namespace ChessClicker
             {
                 _moveConfirmation.Cancel();
                 StatusChanged?.Invoke(
-                    $"[Move blocked] {move} is no longer legal for {_board.Turn} to move; no clicks were sent.");
+                    $"[Move blocked] {move} is no longer legal for {_board.TurnSide} to move; no clicks were sent.");
                 ReportTroubleshooting(
                     "Move verification",
-                    $"The engine move {move} was no longer legal for {_board.Turn} to move.");
+                    $"The engine move {move} was no longer legal for {_board.TurnSide} to move.");
                 return;
             }
 
             StatusChanged?.Invoke(
-                $"[Move validation] {move} is legal for {_board.Turn} to move; source {move[..2]} is occupied.");
+                $"[Move validation] {move} is legal for {_board.TurnSide} to move; source {move[..2]} is occupied.");
             Point fromPoint = BoardMouseCoordinates.SquareCenter(move[..2], bounds, isWhiteView);
             Point toPoint = BoardMouseCoordinates.SquareCenter(move.Substring(2, 2), bounds, isWhiteView);
             if (!string.Equals(
@@ -919,7 +919,7 @@ namespace ChessClicker
                 $"[Click targets] {move[..2]}=({fromPoint.X},{fromPoint.Y}), " +
                 $"{move.Substring(2, 2)}=({toPoint.X},{toPoint.Y}); board crop " +
                 $"({bounds.X},{bounds.Y},{bounds.Width}x{bounds.Height}), " +
-                $"bottom {(isWhiteView ? "White" : "Black")}; tracked {_board.Turn} to move.");
+                $"bottom {(isWhiteView ? "White" : "Black")}; tracked {_board.TurnSide} to move.");
             bool doubleClickedQueenPromotion =
                 _settings.DoubleClickQueenPromotion &&
                 move.Length == 5 &&
@@ -976,7 +976,7 @@ namespace ChessClicker
                     {
                         NotifyBoardChanged();
                         StatusChanged?.Invoke(
-                            $"[Move recovered] Confirmed {move}, then detected opponent reply {recoveredOpponentMove}; {_board.Turn} to move.");
+                            $"[Move recovered] Confirmed {move}, then detected opponent reply {recoveredOpponentMove}; {_board.TurnSide} to move.");
                         if (StopIfGameOver())
                             return;
                         if (continueGame && _automationActive && ShouldEngineMove(isWhiteView))
@@ -987,7 +987,7 @@ namespace ChessClicker
                     if (detectedSquares.Count > 0)
                     {
                         StatusChanged?.Invoke(
-                            $"[Board detection] Tracked turn: {_board.Turn}; bottom: " +
+                            $"[Board detection] Tracked turn: {_board.TurnSide}; bottom: " +
                             $"{(isWhiteView ? "White" : "Black")}; changed screen cells: " +
                             $"{FormatDetectedSquares(detectedSquares, isWhiteView)}; " +
                             "no move candidates could be generated.");
@@ -1023,7 +1023,7 @@ namespace ChessClicker
                 {
                     NotifyBoardChanged();
                     StatusChanged?.Invoke(
-                        $"[Move recovered] Confirmed {move}, then detected opponent reply {recoveredOpponentReply}; {_board.Turn} to move.");
+                        $"[Move recovered] Confirmed {move}, then detected opponent reply {recoveredOpponentReply}; {_board.TurnSide} to move.");
                     if (StopIfGameOver())
                         return;
                     if (continueGame && _automationActive && ShouldEngineMove(isWhiteView))
@@ -1078,7 +1078,7 @@ namespace ChessClicker
                 $"{MoveConfirmationTimeout.TotalSeconds:0} seconds. Changed crop squares: " +
                 $"{(changedSquareList.Length == 0 ? "none" : changedSquareList)}. " +
                 $"{timeoutDetectionSummary} Verify the crop and click targets in the log. " +
-                $"The tracked position ({_board.Turn} to move) was not advanced.");
+                $"The tracked position ({_board.TurnSide} to move) was not advanced.");
             StatusChanged?.Invoke(
                 $"[Move pending] Still watching for {move}; a delayed board update can be confirmed without sending the move again.");
             StatusChanged?.Invoke(GameTroubleshooter.DiagnoseUnconfirmedMove(
@@ -1130,7 +1130,7 @@ namespace ChessClicker
 
         private bool ShouldEngineMove(bool isWhiteView)
             => ChessSideSelection.ShouldEngineMove(
-                _settings.PlayMode, _settings.EngineSide, isWhiteView, _board.Turn);
+                _settings.PlayMode, _settings.EngineSide, isWhiteView, _board.TurnSide);
 
         private int MoveAnimationStableDurationMilliseconds =>
             Math.Max(
@@ -1178,7 +1178,7 @@ namespace ChessClicker
 
             _moveConfirmation.Expect(confirmedMove);
             StatusChanged?.Invoke(
-                $"[Synchronization error] Occupancy matched {confirmedMove}, but it is not legal for {_board.Turn} to move.");
+                $"[Synchronization error] Occupancy matched {confirmedMove}, but it is not legal for {_board.TurnSide} to move.");
             return false;
         }
 
@@ -1427,7 +1427,7 @@ namespace ChessClicker
             bool isWhiteView)
         {
             string[] moves = candidates.Split('|', StringSplitOptions.RemoveEmptyEntries);
-            return $"Tracked turn: {_board.Turn}; bottom: {(isWhiteView ? "White" : "Black")}; " +
+            return $"Tracked turn: {_board.TurnSide}; bottom: {(isWhiteView ? "White" : "Black")}; " +
                 $"changed screen cells: {FormatDetectedSquares(detectedSquares, isWhiteView)}; " +
                 $"changed cells generated {FormatMoveList(moves)} move candidates; moves are accepted only when legal for the tracked side to move and supported by stable piece occupancy.";
         }

@@ -237,7 +237,7 @@ public sealed class BoardBrightnessAnalyzerTests
 
         Assert.Equal("e2e4", move);
         Assert.True(board.MakeObservedMove(move!));
-        Assert.Equal("black", board.Turn);
+        Assert.Equal("black", board.TurnSide);
     }
 
     [Theory]

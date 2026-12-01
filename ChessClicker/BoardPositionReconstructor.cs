@@ -48,7 +48,7 @@ namespace ChessClicker
             ChessBoard position = new(fen);
             string[] fields = fen.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             correctedFen = fen;
-            if (position.Turn != "black" || fields.Length != 6)
+            if (position.TurnSide != "black" || fields.Length != 6)
                 return false;
 
             ChessBoard standardStart = new(ChessBoard.StandardStartingFen);
