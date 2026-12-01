@@ -61,6 +61,21 @@ public sealed class BoardBrightnessAnalyzerTests
     }
 
     [Fact]
+    public void ReportsMedianAdjustedThresholdDecisionForAllCells()
+    {
+        int[,] previous = FilledGrid(100);
+        int[,] current = FilledGrid(120);
+        current[0, 0] = 140;
+
+        string report = BoardBrightnessAnalyzer.FormatChangeDiagnostics(current, previous, threshold: 18);
+
+        Assert.Contains("cropped cell-interior brightness only; median delta=20.0; threshold=18", report);
+        Assert.Contains("a8=100->140 (delta +40; adjusted +20.0)*", report);
+        Assert.Contains("h1=100->120 (delta +20; adjusted 0.0)", report);
+        Assert.Equal(64, report.Split("delta ", StringSplitOptions.None).Length - 1);
+    }
+
+    [Fact]
     public void DoesNotIgnoreG8F6WhenItIsLegalForTheTrackedTurn()
     {
         var position = new ChessBoard(

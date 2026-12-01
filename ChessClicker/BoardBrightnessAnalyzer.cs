@@ -54,14 +54,7 @@ namespace ChessClicker
             ValidateGrid(current, nameof(current));
             if (threshold < 0) throw new ArgumentOutOfRangeException(nameof(threshold));
 
-            int[] deltas = new int[64];
-            int index = 0;
-            for (int rank = 0; rank < 8; rank++)
-                for (int file = 0; file < 8; file++)
-                    deltas[index++] = current[rank, file] - previous[rank, file];
-
-            Array.Sort(deltas);
-            double medianDelta = (deltas[31] + deltas[32]) / 2.0;
+            double medianDelta = GetMedianDelta(previous, current);
             List<(int Rank, int File)> changedSquares = new();
             for (int rank = 0; rank < 8; rank++)
             {
@@ -112,6 +105,45 @@ namespace ChessClicker
             return report.ToString();
         }
 
+        public static string FormatChangeDiagnostics(
+            int[,] current,
+            int[,]? previous,
+            int threshold)
+        {
+            ValidateGrid(current, nameof(current));
+            if (previous is not null)
+                ValidateGrid(previous, nameof(previous));
+            if (threshold < 0)
+                throw new ArgumentOutOfRangeException(nameof(threshold));
+
+            if (previous is null)
+            {
+                StringBuilder currentReport = new();
+                currentReport.AppendLine(
+                    $"[Brightness diagnostics] baseline unavailable; threshold={threshold}; current values only:");
+                AppendGridRows(currentReport, (rank, file) =>
+                    $"{(char)('a' + file)}{8 - rank}={current[rank, file]} (delta n/a; adjusted n/a; ?)");
+                return currentReport.ToString();
+            }
+
+            double medianDelta = GetMedianDelta(previous, current);
+            StringBuilder report = new();
+            report.AppendLine(
+                $"[Brightness diagnostics] cropped cell-interior brightness only; median delta={medianDelta:0.0}; " +
+                $"threshold={threshold}; *=changed:");
+            AppendGridRows(report, (rank, file) =>
+            {
+                int before = previous[rank, file];
+                int after = current[rank, file];
+                int delta = after - before;
+                double adjustedDelta = delta - medianDelta;
+                string changed = Math.Abs(adjustedDelta) > threshold ? "*" : "";
+                return $"{(char)('a' + file)}{8 - rank}={before}->{after} " +
+                       $"(delta {delta:+0;-0;0}; adjusted {adjustedDelta:+0.0;-0.0;0.0}){changed}";
+            });
+            return report.ToString();
+        }
+
         public static IReadOnlyList<int> CreateAdaptiveThresholds(int preferredThreshold)
         {
             if (preferredThreshold < 1 || preferredThreshold > 100)
@@ -146,6 +178,33 @@ namespace ChessClicker
             ArgumentNullException.ThrowIfNull(grid);
             if (grid.GetLength(0) != 8 || grid.GetLength(1) != 8)
                 throw new ArgumentException("Brightness data must contain an 8-by-8 grid.", parameterName);
+        }
+
+        private static double GetMedianDelta(int[,] previous, int[,] current)
+        {
+            int[] deltas = new int[64];
+            int index = 0;
+            for (int rank = 0; rank < 8; rank++)
+                for (int file = 0; file < 8; file++)
+                    deltas[index++] = current[rank, file] - previous[rank, file];
+
+            Array.Sort(deltas);
+            return (deltas[31] + deltas[32]) / 2.0;
+        }
+
+        private static void AppendGridRows(StringBuilder report, Func<int, int, string> formatCell)
+        {
+            for (int rank = 0; rank < 8; rank++)
+            {
+                for (int file = 0; file < 8; file++)
+                {
+                    if (file > 0)
+                        report.Append(" | ");
+                    report.Append(formatCell(rank, file));
+                }
+                if (rank < 7)
+                    report.AppendLine();
+            }
         }
     }
 }

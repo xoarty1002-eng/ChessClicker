@@ -170,7 +170,8 @@ namespace ChessClicker
                     if (!BoardImageStillMatchesTrackedPosition(boardImage, isWhiteView))
                     {
                         StatusChanged?.Invoke(
-                            "[Move not synchronized] Live calibration changed the board crop, but no unique legal move sequence matched the displayed occupancy; the tracked position was not changed.");
+                            $"[Move not synchronized] Live calibration changed the board crop, but no unique legal move sequence matched the displayed occupancy; the tracked position was not changed.{Environment.NewLine}" +
+                            FormatBrightnessDiagnostics(boardImage));
                     }
                     return;
                 }
@@ -518,7 +519,8 @@ namespace ChessClicker
                         {
                             _moveConfirmation.Expect(pendingMove);
                             StatusChanged?.Invoke(
-                                $"[Move not synchronized] Expected {pendingMove}, but no unique move matched. {detectionSummary} The tracked position was not changed.");
+                                $"[Move not synchronized] Expected {pendingMove}, but no unique move matched. {detectionSummary} The tracked position was not changed.{Environment.NewLine}" +
+                                FormatBrightnessDiagnostics(boardImage));
                             return;
                         }
 
@@ -551,7 +553,8 @@ namespace ChessClicker
                 if (appliedMove == null)
                 {
                     StatusChanged?.Invoke(
-                        $"[Ignored board change] No unique legal move sequence was supported by observed occupancy. {detectionSummary}");
+                        $"[Ignored board change] No unique legal move sequence was supported by observed occupancy. {detectionSummary}{Environment.NewLine}" +
+                        FormatBrightnessDiagnostics(boardImage));
                     return;
                 }
 
@@ -1410,7 +1413,8 @@ namespace ChessClicker
             if (move == null)
             {
                 StatusChanged?.Invoke(
-                    "[Idle audit] Board differs from the tracked position, but no unique legal move explains it. The tracked position was not changed.");
+                    $"[Idle audit] Board differs from the tracked position, but no unique legal move explains it. The tracked position was not changed.{Environment.NewLine}" +
+                    FormatBrightnessDiagnostics(stableBoard));
                 return false;
             }
 
@@ -1559,6 +1563,15 @@ namespace ChessClicker
             _lastSynchronizedBrightnessDebug = BoardBrightnessAnalyzer.FormatGridChanges(
                 currentBrightness, _synchronizedBoardBrightness);
             _synchronizedBoardBrightness = currentBrightness;
+        }
+
+        private string FormatBrightnessDiagnostics(Bitmap boardImage)
+        {
+            int[,] currentBrightness = _scanner.ExtractGridBrightness(boardImage);
+            return BoardBrightnessAnalyzer.FormatChangeDiagnostics(
+                currentBrightness,
+                _synchronizedBoardBrightness,
+                _adaptiveBrightnessThreshold ?? _settings.BrightnessThreshold);
         }
 
         private bool StopIfGameOver()
