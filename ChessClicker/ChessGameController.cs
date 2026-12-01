@@ -1304,7 +1304,19 @@ namespace ChessClicker
                     out IReadOnlySet<string> observedOccupiedSquares))
                 return null;
 
-            string? move = BoardMoveDetector.FindUniqueLegalMoveMatchingOccupiedSquares(
+            string? move = BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+                moves, _board, observedOccupiedSquares, allowTurnMismatch: true);
+            if (move != null)
+            {
+                if (!_board.MakeMove(move) && !_board.MakeObservedMove(move))
+                    return null;
+
+                _lastIdlePositionAudit = DateTimeOffset.UtcNow;
+                RememberSynchronizedBoard(boardImage);
+                return move;
+            }
+
+            move = BoardMoveDetector.FindUniqueLegalMoveMatchingOccupiedSquares(
                 moves, _board, observedOccupiedSquares);
             move ??= BoardMoveDetector.FindUniqueLegalMoveMatchingPosition(
                 _board, observedOccupiedSquares);
@@ -1340,7 +1352,7 @@ namespace ChessClicker
                     return null;
             }
 
-            if (!_board.MakeMove(move))
+            if (!_board.MakeMove(move) && !_board.MakeObservedMove(move))
                 return null;
 
             _lastIdlePositionAudit = DateTimeOffset.UtcNow;

@@ -7,26 +7,22 @@ namespace ChessClicker
     {
         public const string StandardStartingFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-        private string _castlingRights = "KQkq";
-        private string _enPassantSquare = "-";
-        private int _halfmoveClock;
-        private Side _turn = Side.White;
-
         public ChessPiece?[,] Board { get; set; } = new ChessPiece?[8, 8];
-        public int MoveCounter { get; private set; } = 1;
-        public int DrawCounter => _halfmoveClock;
+        public int MoveCounter { get; internal set; } = 1;
+        public int DrawCounter => HalfmoveClock;
         public bool PlayerSide { get; set; }
-        internal string CastlingRights => _castlingRights;
-        internal string EnPassantSquare => _enPassantSquare;
-        internal int HalfmoveClock => _halfmoveClock;
-        public string TurnSide => _turn == Side.White ? "white" : "black";
-        public bool Check => IsKingInCheck(_turn);
+        public string CastlingRights { get; internal set; } = "KQkq";
+        public string EnPassantSquare { get; internal set; } = "-";
+        public int HalfmoveClock { get; internal set; }
+        public Side Turn { get; internal set; } = Side.White;
+        public string TurnSide => Turn == Side.White ? "white" : "black";
+        public bool Check => King.IsKingInCheck(this, Turn);
         public bool Checkmate => Check && !HasLegalMoveForTurn();
         public bool IsCheck => Check;
         public bool IsCheckMate => Checkmate;
         public bool IsDraw => !Check && !HasLegalMoveForTurn();
-        public int PenDouble => _enPassantSquare == "-" ? 0 : _enPassantSquare[0] - 'a';
-        public string Moves { get; private set; } = string.Empty;
+        public int PenDouble => EnPassantSquare == "-" ? 0 : EnPassantSquare[0] - 'a';
+        public string Moves { get; internal set; } = string.Empty;
 
         public ChessBoard(bool side)
         {
@@ -36,16 +32,16 @@ namespace ChessClicker
 
         public ChessBoard(string fen)
         {
-            LoadFen(fen);
+            FenConverter.LoadFen(this, fen);
         }
 
         public void CreateBoard(bool side)
         {
             Board = new ChessPiece?[8, 8];
-            _turn = side ? Side.White : Side.Black;
-            _castlingRights = "KQkq";
-            _enPassantSquare = "-";
-            _halfmoveClock = 0;
+            Turn = side ? Side.White : Side.Black;
+            CastlingRights = "KQkq";
+            EnPassantSquare = "-";
+            HalfmoveClock = 0;
             MoveCounter = 1;
             Moves = string.Empty;
 
@@ -63,9 +59,9 @@ namespace ChessClicker
             }
         }
 
-        public void CreateBoard(string fen) => LoadFen(fen);
+        public void CreateBoard(string fen) => FenConverter.LoadFen(this, fen);
 
-        public string GetTurnSide() => _turn == Side.White ? "w" : "b";
+        public string GetTurnSide() => Turn == Side.White ? "w" : "b";
 
         public char GetPieceAt(string square)
         {
@@ -102,7 +98,7 @@ namespace ChessClicker
                 return false;
 
             ApplyMove(fromRank, fromFile, toRank, toFile, promotion);
-            _turn = Opposite(piece.Color);
+            Turn = Opposite(piece.Color);
             return true;
         }
 
@@ -116,24 +112,24 @@ namespace ChessClicker
                 return false;
 
             ChessPiece?[,] previousBoard = (ChessPiece?[,])Board.Clone();
-            string previousRights = _castlingRights;
-            string previousEnPassant = _enPassantSquare;
-            int previousHalfmove = _halfmoveClock;
+            string previousRights = CastlingRights;
+            string previousEnPassant = EnPassantSquare;
+            int previousHalfmove = HalfmoveClock;
             int previousMoveCounter = MoveCounter;
-            Side previousTurn = _turn;
+            Side previousTurn = Turn;
             string previousMoves = Moves;
 
             ApplyMove(fromRank, fromFile, toRank, toFile, promotion);
-            _turn = Opposite(piece.Color);
+            Turn = Opposite(piece.Color);
             if (observedOccupiedSquares is null || OccupiedSquaresMatch(observedOccupiedSquares))
                 return true;
 
             Board = previousBoard;
-            _castlingRights = previousRights;
-            _enPassantSquare = previousEnPassant;
-            _halfmoveClock = previousHalfmove;
+            CastlingRights = previousRights;
+            EnPassantSquare = previousEnPassant;
+            HalfmoveClock = previousHalfmove;
             MoveCounter = previousMoveCounter;
-            _turn = previousTurn;
+            Turn = previousTurn;
             Moves = previousMoves;
             return false;
         }
@@ -168,7 +164,7 @@ namespace ChessClicker
                 return false;
 
             ChessPiece? piece = Board[fromRank, fromFile];
-            if (piece is null || (enforceTurn && piece.Color != _turn))
+            if (piece is null || (enforceTurn && piece.Color != Turn))
                 return false;
 
             bool isCastle = IsCastlingMove(piece, fromRank, fromFile, toRank, toFile);
@@ -183,10 +179,10 @@ namespace ChessClicker
         {
             if (piece.IsPseudoLegalMove(fromRank, fromFile, toRank, toFile, this))
                 return true;
-            if (piece is not Pawn || Board[toRank, toFile] is not null || _enPassantSquare == "-")
+            if (piece is not Pawn || Board[toRank, toFile] is not null || EnPassantSquare == "-")
                 return false;
 
-            return SquareName(toRank, toFile) == _enPassantSquare &&
+            return SquareName(toRank, toFile) == EnPassantSquare &&
                    Math.Abs(toFile - fromFile) == 1 &&
                    toRank - fromRank == (piece.Color == Side.White ? -1 : 1) &&
                    Board[fromRank, toFile] is Pawn capturedPawn && capturedPawn.Color != piece.Color;
@@ -200,7 +196,7 @@ namespace ChessClicker
         {
             int rank = side == Side.White ? 7 : 0;
             string right = side == Side.White ? (kingside ? "K" : "Q") : (kingside ? "k" : "q");
-            if (!_castlingRights.Contains(right, StringComparison.Ordinal))
+            if (!CastlingRights.Contains(right, StringComparison.Ordinal))
                 return false;
             int rookFile = kingside ? 7 : 0;
             if (Board[rank, 4] is not King king || king.Color != side ||
@@ -213,9 +209,9 @@ namespace ChessClicker
                     return false;
 
             Side opponent = Opposite(side);
-            return !IsSquareAttacked(rank, 4, opponent) &&
-                   !IsSquareAttacked(rank, 4 + step, opponent) &&
-                   !IsSquareAttacked(rank, 4 + 2 * step, opponent);
+                 return !King.IsSquareAttacked(this, rank, 4, opponent) &&
+                     !King.IsSquareAttacked(this, rank, 4 + step, opponent) &&
+                     !King.IsSquareAttacked(this, rank, 4 + 2 * step, opponent);
         }
 
         private bool LeavesKingInCheck(int fromRank, int fromFile, int toRank, int toFile, Side side)
@@ -229,38 +225,12 @@ namespace ChessClicker
             Board[fromRank, fromFile] = null;
             if (enPassantCapture)
                 Board[fromRank, toFile] = null;
-            (int kingRank, int kingFile) = FindKing(side);
-            bool inCheck = kingRank >= 0 && IsSquareAttacked(kingRank, kingFile, Opposite(side));
+            bool inCheck = King.IsKingInCheck(this, side);
             Board[fromRank, fromFile] = movingPiece;
             Board[toRank, toFile] = capturedPiece;
             if (enPassantCapture)
                 Board[fromRank, toFile] = enPassantPawn;
             return inCheck;
-        }
-
-        private bool IsKingInCheck(Side side)
-        {
-            (int rank, int file) = FindKing(side);
-            return rank >= 0 && IsSquareAttacked(rank, file, Opposite(side));
-        }
-
-        private (int Rank, int File) FindKing(Side side)
-        {
-            for (int rank = 0; rank < 8; rank++)
-            for (int file = 0; file < 8; file++)
-                if (Board[rank, file] is King king && king.Color == side)
-                    return (rank, file);
-            return (-1, -1);
-        }
-
-        private bool IsSquareAttacked(int targetRank, int targetFile, Side bySide)
-        {
-            for (int rank = 0; rank < 8; rank++)
-            for (int file = 0; file < 8; file++)
-                if (Board[rank, file] is { } piece && piece.Color == bySide &&
-                    piece.AttacksSquare(rank, file, targetRank, targetFile, this))
-                    return true;
-            return false;
         }
 
         private void ApplyMove(int fromRank, int fromFile, int toRank, int toFile, char? promotion)
@@ -295,20 +265,20 @@ namespace ChessClicker
             Board[toRank, toFile] = piece;
 
             UpdateCastlingRights(fromRank, fromFile, toRank, toFile, capturedPiece);
-            _enPassantSquare = piece is Pawn && Math.Abs(toRank - fromRank) == 2
+            EnPassantSquare = piece is Pawn && Math.Abs(toRank - fromRank) == 2
                 ? SquareName(fromRank + direction, fromFile)
                 : "-";
-            _halfmoveClock = pawnMove || capturedPiece is not null ? 0 : _halfmoveClock + 1;
+            HalfmoveClock = pawnMove || capturedPiece is not null ? 0 : HalfmoveClock + 1;
             if (piece.Color == Side.Black)
                 MoveCounter++;
-            _turn = Opposite(piece.Color);
+            Turn = Opposite(piece.Color);
             string playedMove = MoveText(fromRank, fromFile, toRank, toFile, promotion);
             Moves = string.IsNullOrEmpty(Moves) ? playedMove : $"{Moves} {playedMove}";
         }
 
         private void UpdateCastlingRights(int fromRank, int fromFile, int toRank, int toFile, ChessPiece? capturedPiece)
         {
-            StringBuilder rights = new(_castlingRights);
+            System.Text.StringBuilder rights = new(CastlingRights);
             ChessPiece? movingPiece = Board[toRank, toFile];
             if (movingPiece is King)
                 rights.Replace(movingPiece.Color == Side.White ? "K" : "k", string.Empty)
@@ -317,10 +287,10 @@ namespace ChessClicker
                 RemoveRookRight(rights, fromRank, fromFile);
             if (capturedPiece is Rook)
                 RemoveRookRight(rights, toRank, toFile);
-            _castlingRights = rights.ToString();
+            CastlingRights = rights.ToString();
         }
 
-        private static void RemoveRookRight(StringBuilder rights, int rank, int file)
+        private static void RemoveRookRight(System.Text.StringBuilder rights, int rank, int file)
         {
             string? right = (rank, file) switch
             {
@@ -328,19 +298,6 @@ namespace ChessClicker
             };
             if (right is not null)
                 rights.Replace(right, string.Empty);
-        }
-
-        private void LoadFen(string fen)
-        {
-            FenPosition position = FenConverter.Parse(fen);
-            Board = position.Board;
-            _turn = position.Turn;
-            PlayerSide = position.Turn == Side.White;
-            _castlingRights = position.CastlingRights;
-            _enPassantSquare = position.EnPassantSquare;
-            _halfmoveClock = position.HalfmoveClock;
-            MoveCounter = position.FullmoveNumber;
-            Moves = string.Empty;
         }
 
         private bool OccupiedSquaresMatch(IReadOnlySet<string> expected)

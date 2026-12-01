@@ -221,31 +221,43 @@ namespace ChessClicker
 
             string positionFen = position.GenerateFen();
             string[] candidateList = ExpandCandidatesWithReversedDirections(candidates);
+            string? matchingMove = null;
+            int minimumDifferences = int.MaxValue;
+            bool hasTiedMatch = false;
+            foreach (string candidate in candidateList.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (candidate.Length is not (4 or 5) ||
+                    observedOccupiedSquares.Contains(candidate[..2]) ||
+                    !observedOccupiedSquares.Contains(candidate[2..4]))
+                    continue;
 
-            string? matchingMove = FindUniqueCandidate(
-                candidateList,
-                candidate =>
-                {
-                    ChessBoard nextPosition = new(positionFen);
-                    return nextPosition.MakeMove(candidate) &&
-                           IsSupportedByObservedOccupancy(
-                               candidate, nextPosition, observedOccupiedSquares);
-                },
-                out bool hasOnTurnMatch);
-            if (hasOnTurnMatch || !allowTurnMismatch)
-                return matchingMove;
+                ChessBoard nextPosition = new(positionFen);
+                bool isOnTurnMove = nextPosition.MakeMove(candidate);
+                if (!isOnTurnMove &&
+                    (!allowTurnMismatch || !nextPosition.MakeObservedMove(candidate)))
+                    continue;
 
-            return FindUniqueCandidate(
-                candidateList,
-                candidate =>
+                HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
+                if (!expectedOccupiedSquares.IsSubsetOf(observedOccupiedSquares))
+                    continue;
+
+                int differences = observedOccupiedSquares.Count - expectedOccupiedSquares.Count;
+                if (differences > 4)
+                    continue;
+
+                if (differences < minimumDifferences)
                 {
-                    ChessBoard nextPosition = new(positionFen);
-                    return !nextPosition.MakeMove(candidate) &&
-                           nextPosition.MakeObservedMove(candidate) &&
-                           IsSupportedByObservedOccupancy(
-                               candidate, nextPosition, observedOccupiedSquares);
-                },
-                out _);
+                    minimumDifferences = differences;
+                    matchingMove = candidate;
+                    hasTiedMatch = false;
+                }
+                else if (differences == minimumDifferences)
+                {
+                    hasTiedMatch = true;
+                }
+            }
+
+            return hasTiedMatch ? null : matchingMove;
         }
 
         public static string? FindUniqueLegalMoveSupportedByObservedEndpoints(
@@ -860,17 +872,6 @@ namespace ChessClicker
             }
 
             return match;
-        }
-
-        private static bool IsSupportedByObservedOccupancy(
-            string move,
-            ChessBoard nextPosition,
-            IReadOnlySet<string> observedOccupiedSquares)
-        {
-            HashSet<string> expectedOccupiedSquares = GetOccupiedSquares(nextPosition);
-            return expectedOccupiedSquares.IsSubsetOf(observedOccupiedSquares) &&
-                   !observedOccupiedSquares.Contains(move[..2]) &&
-                   observedOccupiedSquares.Contains(move[2..4]);
         }
 
         private static IEnumerable<string> GetLegalMoves(ChessBoard position)

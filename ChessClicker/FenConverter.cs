@@ -45,6 +45,20 @@ namespace ChessClicker
 
         public static ChessBoard ToBoard(string fen) => new(fen);
 
+        public static void LoadFen(ChessBoard board, string fen)
+        {
+            ArgumentNullException.ThrowIfNull(board);
+            FenPosition position = Parse(fen);
+            board.Board = position.Board;
+            board.Turn = position.Turn;
+            board.PlayerSide = position.Turn == Side.White;
+            board.CastlingRights = position.CastlingRights;
+            board.EnPassantSquare = position.EnPassantSquare;
+            board.HalfmoveClock = position.HalfmoveClock;
+            board.MoveCounter = position.FullmoveNumber;
+            board.Moves = string.Empty;
+        }
+
         internal static FenPosition Parse(string fen)
         {
             if (string.IsNullOrWhiteSpace(fen))

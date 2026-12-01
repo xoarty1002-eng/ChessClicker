@@ -482,6 +482,26 @@ public sealed class BoardMoveDetectorTests
     }
 
     [Fact]
+    public void DetectsOutOfTurnKnightMoveDespiteUnrelatedOccupancyArtifact()
+    {
+        var trackedPosition = new ChessBoard(
+            "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2");
+        var displayedPosition = new ChessBoard(trackedPosition.GenerateFen());
+        Assert.True(displayedPosition.MakeObservedMove("b8c6"));
+        HashSet<string> observedOccupiedSquares = GetOccupiedSquares(displayedPosition);
+        observedOccupiedSquares.Add("a3");
+
+        string? detectedMove = BoardMoveDetector.FindUniqueMoveSupportedByObservedOccupancy(
+            ["d2d3", "b8c6"], trackedPosition, observedOccupiedSquares,
+            allowTurnMismatch: true);
+
+        Assert.Equal("b8c6", detectedMove);
+        Assert.False(trackedPosition.MakeMove(detectedMove!));
+        Assert.True(trackedPosition.MakeObservedMove(detectedMove!));
+        Assert.Equal("white", trackedPosition.TurnSide);
+    }
+
+    [Fact]
     public void AcceptsUniqueLegalMoveWhenLastTurnHighlightMakesItsSourceLookOccupied()
     {
         var trackedPosition = new ChessBoard(
