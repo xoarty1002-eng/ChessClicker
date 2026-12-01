@@ -6,6 +6,16 @@ namespace ChessClicker.Tests;
 public sealed class ChessBoardObservedMoveTests
 {
     [Fact]
+    public void FenConverterRoundTripsBoardAndFen()
+    {
+        const string fen = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 7 12";
+
+        ChessBoard board = FenConverter.ToBoard(fen);
+
+        Assert.Equal(fen, FenConverter.ToFen(board));
+    }
+
+    [Fact]
     public void AllowsUniqueObservedMoveForOtherSideAndResynchronizesTurn()
     {
         var board = new ChessBoard(ChessBoard.StandardStartingFen);

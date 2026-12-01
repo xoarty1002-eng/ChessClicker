@@ -9,7 +9,7 @@ namespace ChessClicker
 {
     internal sealed class ChessGameController
     {
-        private readonly ChessBoard _board = new ChessBoard("white");
+        private readonly ChessBoard _board = new ChessBoard(ChessBoard.StandardStartingFen);
         private readonly ImageScaner _scanner = new ImageScaner();
         private readonly EngineRun _engine = new EngineRun();
         private readonly DesktopClicker _clicker = new DesktopClicker();

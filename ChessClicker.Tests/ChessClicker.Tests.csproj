@@ -32,7 +32,9 @@
     <Compile Include="../ChessClicker/BoardPositionReconstructor.cs" Link="BoardPositionReconstructor.cs" />
     <Compile Include="../ChessClicker/PieceOccupancyAnalyzer.cs" Link="PieceOccupancyAnalyzer.cs" />
     <Compile Include="../ChessClicker/ChessClickerSettings.cs" Link="ChessClickerSettings.cs" />
-    <Compile Include="../ChessClicker/ChessBoard.cs" Link="ChessBoard.cs" />
+    <Compile Include="../ChessClicker/ChessBoardObjectModel.cs" Link="ChessBoard.cs" />
+    <Compile Include="../ChessClicker/FenConverter.cs" Link="FenConverter.cs" />
+    <Compile Include="../ChessClicker/ChessPieces/*.cs" Link="ChessPieces/%(Filename)%(Extension)" />
     <Compile Include="../ChessClicker/EngineRun.cs" Link="EngineRun.cs" />
     <Compile Include="../ChessClicker/BoardStabilityTracker.cs" Link="BoardStabilityTracker.cs" />
     <Compile Include="../ChessClicker/BoardGridCalibrator.cs" Link="BoardGridCalibrator.cs" />

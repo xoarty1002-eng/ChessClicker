@@ -16,7 +16,8 @@ namespace ChessClicker.ChessPieces
 
         protected ChessPiece(Side color) => Color = color;
 
-        // Validates basic geometry and blocking (does NOT check if the move leaves King in check)
+        public abstract char FenSymbol { get; }
+
         public bool IsPseudoLegalMove(int startX, int startY, int endX, int endY, ChessBoard board)
         {
             if (startX < 0 || startX > 7 || startY < 0 || startY > 7 ||
@@ -36,9 +37,21 @@ namespace ChessClicker.ChessPieces
             return IsValidPieceMove(startX, startY, endX, endY, board);
         }
 
-        protected abstract bool IsValidPieceMove(int startX, int startY, int endX, int endY, ChessBoard board);
+        public bool AttacksSquare(int startX, int startY, int endX, int endY, ChessBoard board)
+        {
+            if (startX < 0 || startX > 7 || startY < 0 || startY > 7 ||
+                endX < 0 || endX > 7 || endY < 0 || endY > 7 ||
+                !ReferenceEquals(board.Board[startX, startY], this) ||
+                (startX == endX && startY == endY))
+                return false;
 
-        protected bool IsPathClear(int startX, int startY, int endX, int endY, ChessPiece?[,] matrix)
+            return IsValidAttack(startX, startY, endX, endY, board);
+        }
+
+        protected abstract bool IsValidPieceMove(int startX, int startY, int endX, int endY, ChessBoard board);
+        protected abstract bool IsValidAttack(int startX, int startY, int endX, int endY, ChessBoard board);
+
+        protected bool IsPathClear(int startX, int startY, int endX, int endY, ChessBoard board)
         {
             int stepX = Math.Sign(endX - startX);
             int stepY = Math.Sign(endY - startY);
@@ -47,7 +60,7 @@ namespace ChessClicker.ChessPieces
 
             while (currX != endX || currY != endY)
             {
-                if (matrix[currX, currY] != null) return false;
+                if (board.Board[currX, currY] != null) return false;
                 currX += stepX;
                 currY += stepY;
             }
