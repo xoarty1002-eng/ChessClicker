@@ -21,7 +21,8 @@ public sealed class BoardStabilityTrackerTests
     {
         var tracker = new BoardStabilityTracker();
         int[,] initial = CreateFrame(100);
-        int[,] changed = CreateFrame(120);
+        int[,] changed = CreateFrame(100);
+        changed[3, 3] = 120;
 
         Assert.False(tracker.AddFrame(initial));
         Assert.False(tracker.AddFrame(initial));
@@ -38,6 +39,19 @@ public sealed class BoardStabilityTrackerTests
         Assert.False(tracker.AddFrame(CreateFrame(100)));
         Assert.False(tracker.AddFrame(CreateFrame(104)));
         Assert.True(tracker.AddFrame(CreateFrame(103)));
+    }
+
+    [Fact]
+    public void UniformBrightnessShiftDoesNotRestartStableWindow()
+    {
+        var tracker = new BoardStabilityTracker(
+            requiredStableFrames: 2,
+            requiredStableDuration: TimeSpan.FromMilliseconds(500));
+        DateTimeOffset started = DateTimeOffset.UtcNow;
+
+        Assert.False(tracker.AddFrame(CreateFrame(100), started));
+        Assert.False(tracker.AddFrame(CreateFrame(130), started.AddMilliseconds(300)));
+        Assert.True(tracker.AddFrame(CreateFrame(128), started.AddMilliseconds(500)));
     }
 
     [Fact]
@@ -61,12 +75,14 @@ public sealed class BoardStabilityTrackerTests
             requiredStableFrames: 2,
             requiredStableDuration: TimeSpan.FromMilliseconds(500));
         DateTimeOffset started = DateTimeOffset.UtcNow;
+        int[,] changed = CreateFrame(100);
+        changed[3, 3] = 120;
 
         Assert.False(tracker.AddFrame(CreateFrame(100), started));
         Assert.False(tracker.AddFrame(CreateFrame(100), started.AddMilliseconds(300)));
-        Assert.False(tracker.AddFrame(CreateFrame(120), started.AddMilliseconds(400)));
-        Assert.False(tracker.AddFrame(CreateFrame(120), started.AddMilliseconds(899)));
-        Assert.True(tracker.AddFrame(CreateFrame(120), started.AddMilliseconds(900)));
+        Assert.False(tracker.AddFrame(changed, started.AddMilliseconds(400)));
+        Assert.False(tracker.AddFrame(changed, started.AddMilliseconds(899)));
+        Assert.True(tracker.AddFrame(changed, started.AddMilliseconds(900)));
     }
 
     [Fact]

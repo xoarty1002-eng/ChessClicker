@@ -19,9 +19,11 @@ namespace ChessClicker
         private readonly ComboBox _boardThemeInput;
         private readonly ComboBox _playModeInput;
         private readonly ComboBox _engineSideInput;
+        private readonly ComboBox _logLevelInput;
         private readonly CheckBox _randomSkillInput;
         private readonly CheckBox _calibrateWhilePlayingInput;
         private readonly CheckBox _doubleClickQueenPromotionInput;
+        private readonly CheckBox _logImageDetectionInput;
         private readonly NumericUpDown _randomSkillIntervalInput;
         private readonly TextBox _startingPositionFenInput;
         private readonly TextBox _enginePathInput;
@@ -52,7 +54,9 @@ namespace ChessClicker
             (int)_pieceSignatureSeparationInput.Value,
             _legacyProcessPossibleLegalTurn,
             (int)_ambiguousMoveStableDurationInput.Value,
-            _doubleClickQueenPromotionInput.Checked);
+            _doubleClickQueenPromotionInput.Checked,
+            (string)_logLevelInput.SelectedItem!,
+            _logImageDetectionInput.Checked);
 
         public SettingsForm(ChessClickerSettings settings)
         {
@@ -74,7 +78,7 @@ namespace ChessClicker
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 2,
-                RowCount = 19,
+                RowCount = 21,
                 Padding = new Padding(12)
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
@@ -82,6 +86,8 @@ namespace ChessClicker
             for (int row = 0; row < 16; row++)
                 layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             layout.RowStyles[11].Height = 90;
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
@@ -105,6 +111,8 @@ namespace ChessClicker
             _boardThemeInput.SelectedItem = settings.BoardTheme;
             _playModeInput = CreateComboBox(["Solo", "Duo"], settings.PlayMode);
             _engineSideInput = CreateComboBox(["Top", "Bottom"], settings.EngineSide);
+            _logLevelInput = CreateComboBox(
+                ["All", "Important", "Errors only", "Off"], settings.LogLevel);
             _randomSkillInput = new CheckBox
             {
                 Text = "Random level every N turns",
@@ -207,6 +215,16 @@ namespace ChessClicker
             };
             layout.Controls.Add(moveTrackingNote, 0, 15);
             layout.SetColumnSpan(moveTrackingNote, 2);
+            AddSetting(layout, "Activity log", _logLevelInput, 16);
+            _logImageDetectionInput = new CheckBox
+            {
+                Text = "Log image-detection details",
+                Checked = settings.LogImageDetection,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left
+            };
+            layout.Controls.Add(_logImageDetectionInput, 0, 17);
+            layout.SetColumnSpan(_logImageDetectionInput, 2);
             _doubleClickQueenPromotionInput = new CheckBox
             {
                 Text = "Double-click queen promotion (100 ms interval)",
@@ -214,7 +232,7 @@ namespace ChessClicker
                 AutoSize = true,
                 Anchor = AnchorStyles.Left
             };
-            layout.Controls.Add(_doubleClickQueenPromotionInput, 0, 16);
+            layout.Controls.Add(_doubleClickQueenPromotionInput, 0, 18);
             layout.SetColumnSpan(_doubleClickQueenPromotionInput, 2);
 
             var note = new Label
@@ -223,7 +241,7 @@ namespace ChessClicker
                 AutoSize = true,
                 Dock = DockStyle.Fill
             };
-            layout.Controls.Add(note, 0, 17);
+            layout.Controls.Add(note, 0, 19);
             layout.SetColumnSpan(note, 2);
 
             var buttons = new FlowLayoutPanel
@@ -235,7 +253,7 @@ namespace ChessClicker
             var cancelButton = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
             buttons.Controls.Add(_saveButton);
             buttons.Controls.Add(cancelButton);
-            layout.Controls.Add(buttons, 0, 18);
+            layout.Controls.Add(buttons, 0, 20);
             layout.SetColumnSpan(buttons, 2);
 
             Controls.Add(layout);

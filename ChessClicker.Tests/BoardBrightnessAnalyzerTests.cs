@@ -69,10 +69,10 @@ public sealed class BoardBrightnessAnalyzerTests
 
         string report = BoardBrightnessAnalyzer.FormatChangeDiagnostics(current, previous, threshold: 18);
 
-        Assert.Contains("cropped cell-interior brightness only; median delta=20.0; threshold=18", report);
-        Assert.Contains("a8=100->140 (change +40.0%; delta +40; adjusted +20.0)*", report);
-        Assert.Contains("h1=100->120 (change +20.0%; delta +20; adjusted 0.0)", report);
-        Assert.Equal(64, report.Split("delta ", StringSplitOptions.None).Length - 1);
+        Assert.Contains("[Image] cropped-cell brightness; median=20.0; threshold=18", report);
+        Assert.Contains("a8(+40.0%)*", report);
+        Assert.Contains("h1(+20.0%)", report);
+        Assert.Equal(64, report.Split('%').Length - 1);
     }
 
     [Fact]
@@ -132,6 +132,17 @@ public sealed class BoardBrightnessAnalyzerTests
         int[,] current = FilledGrid(145);
 
         Assert.Empty(BoardBrightnessAnalyzer.FindChangedSquares(previous, current));
+        Assert.True(BoardBrightnessAnalyzer.AreGridBrightnessSimilar(previous, current, tolerance: 8));
+    }
+
+    [Fact]
+    public void DoesNotTreatLocalCellChangeAsUniformBrightnessShift()
+    {
+        int[,] previous = FilledGrid(80);
+        int[,] current = FilledGrid(145);
+        current[3, 4] += 20;
+
+        Assert.False(BoardBrightnessAnalyzer.AreGridBrightnessSimilar(previous, current, tolerance: 8));
     }
 
     [Fact]

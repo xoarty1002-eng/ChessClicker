@@ -174,17 +174,8 @@ namespace ChessClicker
         private static bool GridsAreStable(int[,] current, int[,]? previous)
         {
             if (previous == null) return false;
-
-            for (int rank = 0; rank < 8; rank++)
-            {
-                for (int file = 0; file < 8; file++)
-                {
-                    if (Math.Abs(current[rank, file] - previous[rank, file]) > 8)
-                        return false;
-                }
-            }
-
-            return true;
+            return BoardBrightnessAnalyzer.AreGridBrightnessSimilar(
+                previous, current, tolerance: 8);
         }
 
         public bool DetectPlayerSideFromImage(Bitmap boardImage)

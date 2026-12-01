@@ -7,7 +7,7 @@ namespace ChessClicker
 {
     public sealed class ChessClickerSettings
     {
-        private const int CurrentSettingsSchemaVersion = 2;
+        private const int CurrentSettingsSchemaVersion = 3;
 
         public int SettingsSchemaVersion => CurrentSettingsSchemaVersion;
         public int MoveTimeMilliseconds { get; }
@@ -28,6 +28,8 @@ namespace ChessClicker
         public bool ProcessPossibleLegalTurn { get; }
         public int AmbiguousMoveStableDurationMilliseconds { get; }
         public bool DoubleClickQueenPromotion { get; }
+        public string LogLevel { get; }
+        public bool LogImageDetection { get; }
 
         [JsonConstructor]
         public ChessClickerSettings(
@@ -48,7 +50,9 @@ namespace ChessClicker
             int minimumPieceSignatureSeparationPercent = 8,
             bool processPossibleLegalTurn = true,
             int ambiguousMoveStableDurationMilliseconds = 1500,
-            bool doubleClickQueenPromotion = true)
+            bool doubleClickQueenPromotion = true,
+            string logLevel = "Important",
+            bool logImageDetection = true)
         {
             if (moveTimeMilliseconds < 100 || moveTimeMilliseconds > 10000)
                 throw new ArgumentOutOfRangeException(nameof(moveTimeMilliseconds), "Move time must be between 100 and 10000 milliseconds.");
@@ -80,6 +84,8 @@ namespace ChessClicker
                 throw new ArgumentOutOfRangeException(
                     nameof(ambiguousMoveStableDurationMilliseconds),
                     "Ambiguous-move stability duration must be between 0 and 10000 milliseconds.");
+            if (logLevel is not ("All" or "Important" or "Errors only" or "Off"))
+                throw new ArgumentException("Choose a supported log level.", nameof(logLevel));
             ArgumentException.ThrowIfNullOrWhiteSpace(startingPositionFen);
             _ = new ChessBoard(startingPositionFen);
 
@@ -101,6 +107,8 @@ namespace ChessClicker
             ProcessPossibleLegalTurn = processPossibleLegalTurn;
             AmbiguousMoveStableDurationMilliseconds = ambiguousMoveStableDurationMilliseconds;
             DoubleClickQueenPromotion = doubleClickQueenPromotion;
+            LogLevel = logLevel;
+            LogImageDetection = logImageDetection;
         }
 
         public int RecommendedFramesPerSecond =>
@@ -156,7 +164,9 @@ namespace ChessClicker
                 MinimumPieceSignatureSeparationPercent,
                 ProcessPossibleLegalTurn,
                 AmbiguousMoveStableDurationMilliseconds,
-                DoubleClickQueenPromotion);
+                DoubleClickQueenPromotion,
+                LogLevel,
+                LogImageDetection);
 
         public void SaveToFile(string path)
         {

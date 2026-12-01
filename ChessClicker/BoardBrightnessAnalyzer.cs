@@ -70,6 +70,21 @@ namespace ChessClicker
             return changedSquares;
         }
 
+        public static bool AreGridBrightnessSimilar(int[,] first, int[,] second, int tolerance)
+        {
+            ValidateGrid(first, nameof(first));
+            ValidateGrid(second, nameof(second));
+            if (tolerance < 0)
+                throw new ArgumentOutOfRangeException(nameof(tolerance));
+
+            double medianDelta = GetMedianDelta(first, second);
+            for (int rank = 0; rank < 8; rank++)
+            for (int file = 0; file < 8; file++)
+                if (Math.Abs(second[rank, file] - first[rank, file] - medianDelta) > tolerance)
+                    return false;
+            return true;
+        }
+
         public static string FormatGridChanges(int[,] current, int[,]? previous = null)
         {
             ValidateGrid(current, nameof(current));
@@ -120,18 +135,16 @@ namespace ChessClicker
             if (previous is null)
             {
                 StringBuilder currentReport = new();
-                currentReport.AppendLine(
-                    $"[Brightness diagnostics] baseline unavailable; threshold={threshold}; current values only:");
+                currentReport.AppendLine($"[Image] brightness baseline unavailable; threshold={threshold}:");
                 AppendGridRows(currentReport, (rank, file) =>
-                    $"{(char)('a' + file)}{8 - rank}={current[rank, file]} (delta n/a; adjusted n/a; ?)");
+                    $"{(char)('a' + file)}{8 - rank}({current[rank, file]})");
                 return currentReport.ToString();
             }
 
             double medianDelta = GetMedianDelta(previous, current);
             StringBuilder report = new();
             report.AppendLine(
-                $"[Brightness diagnostics] cropped cell-interior brightness only; median delta={medianDelta:0.0}; " +
-                $"threshold={threshold}; *=changed:");
+                $"[Image] cropped-cell brightness; median={medianDelta:0.0}; threshold={threshold}; *=over:");
             AppendGridRows(report, (rank, file) =>
             {
                 int before = previous[rank, file];
@@ -142,9 +155,7 @@ namespace ChessClicker
                       ? (after == 0 ? "0.0%" : "n/a")
                       : $"{(delta * 100.0 / before).ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture)}%";
                 string changed = Math.Abs(adjustedDelta) > threshold ? "*" : "";
-                  return $"{(char)('a' + file)}{8 - rank}={before}->{after} " +
-                      $"(change {percentChange}; delta {delta:+0;-0;0}; " +
-                      $"adjusted {adjustedDelta:+0.0;-0.0;0.0}){changed}";
+                return $"{(char)('a' + file)}{8 - rank}({percentChange}){changed}";
             });
             return report.ToString();
         }

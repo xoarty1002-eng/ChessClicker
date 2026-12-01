@@ -103,8 +103,9 @@ namespace ChessClicker
                 : null;
             _lastSynchronizedBrightnessDebug = _synchronizedBoardBrightness is null
                 ? null
-                : BoardBrightnessAnalyzer.FormatGridChanges(
-                    _synchronizedBoardBrightness, previousBrightness);
+                : BoardBrightnessAnalyzer.FormatChangeDiagnostics(
+                    _synchronizedBoardBrightness, previousBrightness,
+                    _adaptiveBrightnessThreshold ?? _settings.BrightnessThreshold);
         }
 
         public bool BoardImageMatchesTrackedPosition(Bitmap boardImage, bool isWhiteView)
@@ -1561,8 +1562,10 @@ namespace ChessClicker
         private void RememberSynchronizedBoard(Bitmap boardImage)
         {
             int[,] currentBrightness = _scanner.ExtractGridBrightness(boardImage);
-            _lastSynchronizedBrightnessDebug = BoardBrightnessAnalyzer.FormatGridChanges(
-                currentBrightness, _synchronizedBoardBrightness);
+            _lastSynchronizedBrightnessDebug = BoardBrightnessAnalyzer.FormatChangeDiagnostics(
+                currentBrightness,
+                _synchronizedBoardBrightness,
+                _adaptiveBrightnessThreshold ?? _settings.BrightnessThreshold);
             _synchronizedBoardBrightness = currentBrightness;
         }
 

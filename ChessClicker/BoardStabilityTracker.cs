@@ -57,18 +57,8 @@ namespace ChessClicker
         }
 
         private bool FramesAreClose(int[,] first, int[,] second)
-        {
-            for (int rank = 0; rank < 8; rank++)
-            {
-                for (int file = 0; file < 8; file++)
-                {
-                    if (Math.Abs(first[rank, file] - second[rank, file]) > _brightnessTolerance)
-                        return false;
-                }
-            }
-
-            return true;
-        }
+            => BoardBrightnessAnalyzer.AreGridBrightnessSimilar(
+                first, second, _brightnessTolerance);
 
         private static int[,] CopyFrame(int[,] frame)
         {

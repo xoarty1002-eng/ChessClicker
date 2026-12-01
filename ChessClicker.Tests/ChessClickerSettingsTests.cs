@@ -116,6 +116,8 @@ public sealed class ChessClickerSettingsTests
         Assert.True(ChessClickerSettings.Default.ProcessPossibleLegalTurn);
         Assert.Equal(1500, ChessClickerSettings.Default.AmbiguousMoveStableDurationMilliseconds);
         Assert.True(ChessClickerSettings.Default.DoubleClickQueenPromotion);
+        Assert.Equal("Important", ChessClickerSettings.Default.LogLevel);
+        Assert.True(ChessClickerSettings.Default.LogImageDetection);
     }
 
     [Theory]
@@ -166,7 +168,9 @@ public sealed class ChessClickerSettingsTests
         var expected = new ChessClickerSettings(
             1500, 14, 12, 22, "Blue", true, 3, true, 75, midgameFen,
             "/engines/example-engine", "Duo", "Top", 1200, 17, false, 2300,
-            doubleClickQueenPromotion: false);
+            doubleClickQueenPromotion: false,
+            logLevel: "All",
+            logImageDetection: false);
 
         try
         {
@@ -191,6 +195,8 @@ public sealed class ChessClickerSettingsTests
             Assert.Equal(expected.ProcessPossibleLegalTurn, actual.ProcessPossibleLegalTurn);
             Assert.Equal(expected.AmbiguousMoveStableDurationMilliseconds, actual.AmbiguousMoveStableDurationMilliseconds);
             Assert.Equal(expected.DoubleClickQueenPromotion, actual.DoubleClickQueenPromotion);
+            Assert.Equal(expected.LogLevel, actual.LogLevel);
+            Assert.Equal(expected.LogImageDetection, actual.LogImageDetection);
         }
         finally
         {

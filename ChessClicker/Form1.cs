@@ -926,6 +926,9 @@ namespace ChessClicker
 
         private void Log(string message)
         {
+            message = FilterLogMessage(message);
+            if (string.IsNullOrEmpty(message))
+                return;
             if (IsDisposed || !IsHandleCreated)
                 return;
             if (InvokeRequired)
@@ -936,5 +939,51 @@ namespace ChessClicker
 
             logTextBox.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
         }
+
+        private string FilterLogMessage(string message)
+        {
+            if (_settings.LogLevel == "Off")
+                return string.Empty;
+
+            bool imageDetectionMessage = message.StartsWith("[Board detection]", StringComparison.Ordinal) ||
+                                         message.StartsWith("[Move detection]", StringComparison.Ordinal) ||
+                                         message.StartsWith("[Move ignored]", StringComparison.Ordinal) ||
+                                         message.StartsWith("[Ignored board change]", StringComparison.Ordinal) ||
+                                         message.StartsWith("[Move not synchronized]", StringComparison.Ordinal) ||
+                                         message.StartsWith("[Brightness recalibration]", StringComparison.Ordinal) ||
+                                         message.StartsWith("[Image]", StringComparison.Ordinal);
+            if (!_settings.LogImageDetection && imageDetectionMessage)
+                return string.Empty;
+
+            if (!_settings.LogImageDetection)
+            {
+                int imageDetailsIndex = message.IndexOf(
+                    Environment.NewLine + "[Image]", StringComparison.Ordinal);
+                if (imageDetailsIndex >= 0)
+                    message = message[..imageDetailsIndex];
+            }
+
+            if (_settings.LogLevel == "All")
+                return message;
+
+            if (_settings.LogLevel == "Errors only")
+                return ContainsErrorMarker(message) ? message : string.Empty;
+
+            return message.StartsWith("[Board detection]", StringComparison.Ordinal) ||
+                   message.StartsWith("[Move detection]", StringComparison.Ordinal) ||
+                   message.StartsWith("[Click targets]", StringComparison.Ordinal) ||
+                   message.StartsWith("[Click input]", StringComparison.Ordinal) ||
+                   message.StartsWith("[FEN Query]", StringComparison.Ordinal) ||
+                   message.StartsWith("[Image]", StringComparison.Ordinal)
+                ? string.Empty
+                : message;
+        }
+
+        private static bool ContainsErrorMarker(string message) =>
+            message.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("failure", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("failed", StringComparison.OrdinalIgnoreCase) ||
+            message.StartsWith("[Move not", StringComparison.Ordinal) ||
+            message.StartsWith("[Ignored board change]", StringComparison.Ordinal);
     }
 }
