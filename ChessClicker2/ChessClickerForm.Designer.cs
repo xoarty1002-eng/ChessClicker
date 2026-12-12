@@ -32,6 +32,7 @@
             this.CalibrateButton = new System.Windows.Forms.Button();
             this.LogTextBox = new System.Windows.Forms.TextBox();
             this.RunButton = new System.Windows.Forms.Button();
+            this.SettingsButton = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this.ScreenPictureBox)).BeginInit();
             this.SuspendLayout();
             // 
@@ -73,11 +74,22 @@
             this.RunButton.UseVisualStyleBackColor = true;
             this.RunButton.Click += new System.EventHandler(this.RunButton_Click);
             // 
+            // SettingsButton
+            // 
+            this.SettingsButton.Location = new System.Drawing.Point(174, 282);
+            this.SettingsButton.Name = "SettingsButton";
+            this.SettingsButton.Size = new System.Drawing.Size(75, 23);
+            this.SettingsButton.TabIndex = 4;
+            this.SettingsButton.Text = "Settings";
+            this.SettingsButton.UseVisualStyleBackColor = true;
+            this.SettingsButton.Click += new System.EventHandler(this.SettingsButton_Click);
+            // 
             // ChessClickerForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(331, 422);
+            this.Controls.Add(this.SettingsButton);
             this.Controls.Add(this.RunButton);
             this.Controls.Add(this.LogTextBox);
             this.Controls.Add(this.CalibrateButton);
@@ -97,6 +109,7 @@
         private System.Windows.Forms.Button CalibrateButton;
         private System.Windows.Forms.TextBox LogTextBox;
         private System.Windows.Forms.Button RunButton;
+        private System.Windows.Forms.Button SettingsButton;
     }
 }
 

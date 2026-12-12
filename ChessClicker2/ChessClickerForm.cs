@@ -72,5 +72,11 @@ namespace ChessClicker2
             MouseOperations.MouseEvent(MouseOperations.MouseEventFlags.LeftDown);
             MouseOperations.MouseEvent(MouseOperations.MouseEventFlags.LeftUp);
         }
+
+        private void SettingsButton_Click(object sender, EventArgs e)
+        {
+            var SF = new SettingsForm();
+            SF.ShowDialog();
+        }
     }
 }
