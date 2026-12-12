@@ -1,4 +1,5 @@
 <Solution>
-  <Project Path="ChessClicker/ChessClicker.csproj" />
   <Project Path="ChessClicker.Tests/ChessClicker.Tests.csproj" />
+  <Project Path="ChessClicker/ChessClicker.csproj" />
+  <Project Path="ChessClicker2/ChessClicker2.csproj" Id="181dbfc7-8412-428a-a782-8c605141f7cf" />
 </Solution>
