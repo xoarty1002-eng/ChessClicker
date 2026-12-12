@@ -16,10 +16,10 @@ namespace ChessClicker2
     {
         [DllImport("user32.dll")]
         static extern short GetAsyncKeyState(int vKey);
-        public ScreenRecognitions SW { get; set; }
+        public DetectService SW { get; set; }
         public ChessClickerForm()
         {
-            SW = new ScreenRecognitions();
+            SW = new DetectService();
             InitializeComponent();
             this.ScreenPictureBox.SizeMode = PictureBoxSizeMode.Zoom;
             Task.Run(() => { while (true) { CaptureDesktop(); Task.Delay(100); }});
@@ -68,9 +68,9 @@ namespace ChessClicker2
 
         private void RunButton_Click(object sender, EventArgs e)
         {
-            MouseOperations.SetCursorPosition(100, 100);
-            MouseOperations.MouseEvent(MouseOperations.MouseEventFlags.LeftDown);
-            MouseOperations.MouseEvent(MouseOperations.MouseEventFlags.LeftUp);
+            MouseController.SetCursorPosition(100, 100);
+            MouseController.MouseEvent(MouseController.MouseEventFlags.LeftDown);
+            MouseController.MouseEvent(MouseController.MouseEventFlags.LeftUp);
         }
 
         private void SettingsButton_Click(object sender, EventArgs e)

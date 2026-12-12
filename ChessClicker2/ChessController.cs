@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace ChessClicker2
 {
-    public class ClickMatrix
+    public class ChessController
     {
     }
 }

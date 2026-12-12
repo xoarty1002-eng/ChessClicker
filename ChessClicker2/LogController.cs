@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace ChessClicker2
 {
-    internal class BoardAnalizer
+    internal class LogController
     {
     }
 }

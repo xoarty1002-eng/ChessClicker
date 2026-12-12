@@ -40,7 +40,7 @@
             // 
             this.ScreenPictureBox.Location = new System.Drawing.Point(12, 12);
             this.ScreenPictureBox.Name = "ScreenPictureBox";
-            this.ScreenPictureBox.Size = new System.Drawing.Size(308, 264);
+            this.ScreenPictureBox.Size = new System.Drawing.Size(264, 264);
             this.ScreenPictureBox.TabIndex = 0;
             this.ScreenPictureBox.TabStop = false;
             // 
@@ -61,7 +61,7 @@
             this.LogTextBox.Multiline = true;
             this.LogTextBox.Name = "LogTextBox";
             this.LogTextBox.ReadOnly = true;
-            this.LogTextBox.Size = new System.Drawing.Size(307, 101);
+            this.LogTextBox.Size = new System.Drawing.Size(264, 101);
             this.LogTextBox.TabIndex = 2;
             // 
             // RunButton
@@ -88,7 +88,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(331, 422);
+            this.ClientSize = new System.Drawing.Size(288, 422);
             this.Controls.Add(this.SettingsButton);
             this.Controls.Add(this.RunButton);
             this.Controls.Add(this.LogTextBox);

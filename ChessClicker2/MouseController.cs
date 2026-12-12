@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace ChessClicker2
 {
-    public class MouseOperations
+    public class MouseController
     {
         [Flags]
         public enum MouseEventFlags

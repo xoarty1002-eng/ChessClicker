@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace ChessClicker2
 {
-    internal class SettingOperations
+    internal class SettingService
     {
     }
 }

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace ChessClicker2
 {
-    public class ScreenRecognitions
+    public class DetectService
     {
         public int? TopLeftX { get; set; }
         public int? TopLeftY { get; set; }
