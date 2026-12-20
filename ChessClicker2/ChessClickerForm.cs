@@ -9,18 +9,27 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Serilog;
+using Serilog.Sinks.RichTextBoxForms;
 
 namespace ChessClicker2
 {
     public partial class ChessClickerForm : Form
     {
-        [DllImport("user32.dll")]
+
+    [DllImport("user32.dll")]
         static extern short GetAsyncKeyState(int vKey);
         public DetectService SW { get; set; }
         public ChessClickerForm()
         {
             SW = new DetectService();
+            // Configure global Serilog logger to write directly to your RichTextBox
             InitializeComponent();
+            Log.Logger = new LoggerConfiguration()
+                .WriteTo.RichTextBox(LogTextBox)
+                .CreateLogger();
+
+            Log.Information("ChessClicker initialized.");
             this.ScreenPictureBox.SizeMode = PictureBoxSizeMode.Zoom;
             Task.Run(() => { while (true) { CaptureDesktop(); Task.Delay(100); }});
         }
@@ -58,7 +67,7 @@ namespace ChessClicker2
         {
             for (int i = 0; i < 2; i++)
             {
-                LogTextBox.Text = (i==0?"calibrate top left":"calibrate bottom right")+Environment.NewLine+LogTextBox.Text;
+                Log.Information(i==0?"Calibrate top left":"Calibrate bottom right");
                 while ((GetAsyncKeyState(0x01) & 0x8000) != 0) await Task.Delay(10);
                 while ((GetAsyncKeyState(0x01) & 0x8000) == 0) await Task.Delay(10);
                 LogTextBox.Text = $"{Cursor.Position.X}, {Cursor.Position.Y}" + Environment.NewLine + LogTextBox.Text;

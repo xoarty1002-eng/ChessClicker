@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Serilog;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -19,15 +20,45 @@ namespace ChessClicker2
                 case 0:
                     TopLeftX = x;
                     TopLeftY = y;
+                    Log.Information($"Set top left {x}, {y}");
                     break;
 
                 case 1:
                     BottomRightX = x;
                     BottomRightY = y;
+                    Log.Information($"Set bottom right {x}, {y}");
+                    VerifyNatural();
+                    VerifySquare();
                     break;
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(role), "Invalid corner role.");
+            }
+        }
+        public void VerifyNatural(int minSize = 100)
+        {
+            if((int)TopLeftX >= (int)BottomRightX || (int)TopLeftY >= (int)BottomRightY)
+            {
+                Log.Information("Calibrated square is not natural");
+                BottomRightX = (int)TopLeftX + minSize;
+                BottomRightY = (int)TopLeftY + minSize;
+                Log.Information("Set default");
+            }
+        }
+        public void VerifySquare()
+        {
+            int width = (int)BottomRightX - (int)TopLeftX;
+            int height = (int)BottomRightY - (int)TopLeftY;
+
+            if (width != height)
+            {
+                Log.Information("Calibrated area ({Width}x{Height}) is not a square", width, height);
+
+                int side = Math.Max(width, height);
+                BottomRightX = (int)TopLeftX + side;
+                BottomRightY = (int)TopLeftY + side;
+
+                Log.Information("Adjusted to {Side}x{Side} square", side, side);
             }
         }
     }

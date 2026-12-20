@@ -30,9 +30,9 @@
         {
             this.ScreenPictureBox = new System.Windows.Forms.PictureBox();
             this.CalibrateButton = new System.Windows.Forms.Button();
-            this.LogTextBox = new System.Windows.Forms.TextBox();
             this.RunButton = new System.Windows.Forms.Button();
             this.SettingsButton = new System.Windows.Forms.Button();
+            this.LogTextBox = new System.Windows.Forms.RichTextBox();
             ((System.ComponentModel.ISupportInitialize)(this.ScreenPictureBox)).BeginInit();
             this.SuspendLayout();
             // 
@@ -55,15 +55,6 @@
             this.CalibrateButton.UseVisualStyleBackColor = true;
             this.CalibrateButton.Click += new System.EventHandler(this.CalibrateButton_Click);
             // 
-            // LogTextBox
-            // 
-            this.LogTextBox.Location = new System.Drawing.Point(12, 311);
-            this.LogTextBox.Multiline = true;
-            this.LogTextBox.Name = "LogTextBox";
-            this.LogTextBox.ReadOnly = true;
-            this.LogTextBox.Size = new System.Drawing.Size(264, 101);
-            this.LogTextBox.TabIndex = 2;
-            // 
             // RunButton
             // 
             this.RunButton.Location = new System.Drawing.Point(93, 282);
@@ -84,14 +75,22 @@
             this.SettingsButton.UseVisualStyleBackColor = true;
             this.SettingsButton.Click += new System.EventHandler(this.SettingsButton_Click);
             // 
+            // LogTextBox
+            // 
+            this.LogTextBox.Location = new System.Drawing.Point(12, 311);
+            this.LogTextBox.Name = "LogTextBox";
+            this.LogTextBox.Size = new System.Drawing.Size(264, 99);
+            this.LogTextBox.TabIndex = 5;
+            this.LogTextBox.Text = "";
+            // 
             // ChessClickerForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(288, 422);
+            this.Controls.Add(this.LogTextBox);
             this.Controls.Add(this.SettingsButton);
             this.Controls.Add(this.RunButton);
-            this.Controls.Add(this.LogTextBox);
             this.Controls.Add(this.CalibrateButton);
             this.Controls.Add(this.ScreenPictureBox);
             this.Name = "ChessClickerForm";
@@ -99,7 +98,6 @@
             this.TopMost = true;
             ((System.ComponentModel.ISupportInitialize)(this.ScreenPictureBox)).EndInit();
             this.ResumeLayout(false);
-            this.PerformLayout();
 
         }
 
@@ -107,9 +105,9 @@
 
         private System.Windows.Forms.PictureBox ScreenPictureBox;
         private System.Windows.Forms.Button CalibrateButton;
-        private System.Windows.Forms.TextBox LogTextBox;
         private System.Windows.Forms.Button RunButton;
         private System.Windows.Forms.Button SettingsButton;
+        private System.Windows.Forms.RichTextBox LogTextBox;
     }
 }
 
