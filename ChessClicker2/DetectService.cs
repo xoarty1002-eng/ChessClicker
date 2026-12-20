@@ -61,5 +61,11 @@ namespace ChessClicker2
                 Log.Information("Adjusted to {Side}x{Side} square", side, side);
             }
         }
+        public bool IsCalibrated()
+        {
+            if (TopLeftX == null || TopLeftY == null || BottomRightX == null || BottomRightY == null)
+                return false;
+            return true;
+        }
     }
 }

@@ -77,6 +77,11 @@ namespace ChessClicker2
 
         private void RunButton_Click(object sender, EventArgs e)
         {
+            if (!SW.IsCalibrated())
+            {
+                Log.Information("the screen isn't calibrated, calibrate it before the run.");
+                return;
+            }
             MouseController.SetCursorPosition(100, 100);
             MouseController.MouseEvent(MouseController.MouseEventFlags.LeftDown);
             MouseController.MouseEvent(MouseController.MouseEventFlags.LeftUp);
